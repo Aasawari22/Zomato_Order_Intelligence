@@ -1,0 +1,5 @@
+Quality_dimension,Defect,Affected_rows,Cleaning_step
+Accuracy,"Rows with zero items or negative distance removed",40,Cleaning Step 4 and validation
+Completeness,Rows with missing values in four specified columns before imputation,1101,Training-only median and weather-mode imputation
+Consistency,City values outside the five standard city names,0,Cleaning Step 2: Standardise strings
+Timeliness,Invalid or out-of-range order timestamps,0,Cleaning Step 3: Parse timestamps and validation
