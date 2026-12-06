@@ -73,8 +73,9 @@ Zomato_Order_Intelligence/
 │   └── test_imputed.csv
 │
 ├── src/
-│   └── cleaning.py
-│
+│   ├── cleaning.py
+│   ├── features.py
+│   └── eta_preprocessing.py
 ├── scripts/
 │   ├── inspect_data.py
 │   ├── test_cleaning_step1.py
@@ -84,7 +85,17 @@ Zomato_Order_Intelligence/
 │   ├── partA_merge_analysis.py
 │   ├── partA_numpy_analysis.py
 │   ├── partA_eda.py
-│   └── partA_hypothesis_testing.py
+│   ├── partA_hypothesis_testing.py
+│   ├── partB_eta_baseline.py
+│   ├── partB_eta_linear_knn.py
+│   ├── partB_eta_regularization.py
+│   ├── partB_eta_tree_ensembles.py
+│   ├── partB_eta_experiment_tracking.py
+│   ├── partB_eta_final_evaluation.py
+│   ├── partB_eta_residual_analysis.py
+│   ├── partB_eta_save_pipeline.py
+│   ├── test_partB_features.py
+│   └── test_partB_preprocessing.py
 │
 ├── reports/
 │   ├── partA_data_audit.md
@@ -96,10 +107,26 @@ Zomato_Order_Intelligence/
 │   ├── partA_eda.md
 │   ├── partA_hypothesis_testing.md
 │   ├── chi_square_observed.csv
-│   └── chi_square_expected.csv
+│   ├── chi_square_expected.csv
+│   ├── partB_eta_model.md
+│   ├── partB_eta_missing_distance.csv
+│   ├── partB_eta_rmse_by_city.csv
+│   ├── partB_eta_rmse_by_distance.csv
+│   ├── partB_eta_test_residuals.csv
+│   ├── partB_knn_cv_results.csv
+│   ├── partB_lasso_coefficients.csv
+│   ├── partB_linear_top_coefficients.csv
+│   ├── partB_regularization_results.csv
+│   ├── partB_rf_impurity_importance.csv
+│   ├── partB_rf_permutation_importance.csv
+│   ├── partB_task6_candidate_results.csv
+│   └── partB_tree_model_comparison.csv
 │
 ├── experiments/
+│   └── experiment_log.csv
+│
 ├── models/
+│   └── eta_pipeline.joblib
 ├── prompts/
 ├── app/
 ├── guardrails/
@@ -331,7 +358,125 @@ The 95% confidence interval for mean delivery time was approximately 53.62 to 54
 
 These results indicate statistical associations and differences in the analysed data; they do not establish causation.
 
-## 9. Reproducibility and Data Leakage Prevention
+## 9. Part B – Stage 1: Delivery-Time (ETA) Regression
+
+### 9.1 Objective
+
+The objective of Part B Stage 1 is to develop a machine learning regression pipeline to predict food delivery time in minutes.
+
+The target variable is `delivery_time_min`.
+
+The model uses order information, restaurant attributes, weather conditions, location-related information and time-based features to estimate delivery time.
+
+### 9.2 Feature Engineering
+
+Feature engineering was performed to extract useful information from the raw order data.
+
+The engineered features include:
+
+- Order hour extracted from the order timestamp.
+- Peak-hour indicator for evening hours (19:00–21:00).
+- Cyclical hour features using sine and cosine transformations.
+- Restaurant frequency encoding calculated using training data.
+- Rain indicator.
+- Distance-rain interaction feature.
+- Distance bands.
+- Restaurant attributes joined using restaurant identifiers.
+
+Restaurant information includes cuisine, rating, average preparation time and price tier.
+
+### 9.3 Data Leakage Prevention
+
+The following columns were excluded from the ETA model:
+
+- `order_id`
+- `customer_id`
+- `prep_time_min`
+- `rider_load`
+- `delivery_time_min`
+- `cancelled`
+- `refund_issued`
+- `is_value_outlier`
+
+Order-specific preparation time and rider load were excluded because they may not be available when the initial ETA is displayed.
+
+Training-derived frequency counts and preprocessing parameters were used to prevent information leakage.
+
+### 9.4 Models Evaluated
+
+The following regression models were evaluated:
+
+1. Mean prediction baseline.
+2. Linear Regression.
+3. K-Nearest Neighbours (KNN).
+4. Ridge Regression.
+5. Lasso Regression.
+6. ElasticNet Regression.
+7. Random Forest Regression.
+8. XGBoost Regression.
+
+Cross-validation and validation data were used for model comparison and hyperparameter selection.
+
+### 9.5 Hyperparameter Tuning and Experiment Tracking
+
+Hyperparameter tuning included:
+
+- Exhaustive Grid Search for Ridge Regression using eight alpha configurations.
+- Randomized Search for Random Forest using 20 configurations.
+- Experiment tracking using model parameters, cross-validation scores, validation scores and training dataset SHA256.
+
+A total of 28 candidate experiments were recorded, followed by one final evaluation record.
+
+The test dataset was reserved for final model evaluation after model selection.
+
+### 9.6 Final Model Performance
+
+Ridge Regression with alpha = 10.0 was selected as the final ETA model.
+
+| Metric | Result |
+|---|---:|
+| Baseline test RMSE | 14.7496 minutes |
+| Final test RMSE | 6.1163 minutes |
+| Final test MAE | 4.6529 minutes |
+| Final test R² | 0.8280 |
+| RMSE reduction over baseline | 58.53% |
+| Required RMSE reduction | 30% |
+
+The final model achieved a 58.53% reduction in test RMSE compared with the mean-prediction baseline, exceeding the required 30% improvement.
+
+### 9.7 Residual and Segment Analysis
+
+Residual analysis was performed using the final test predictions.
+
+Key observations:
+
+- Overall residual mean was approximately 0.0138 minutes.
+- Residual standard deviation was approximately 6.1175 minutes.
+- Pune had the highest city-wise RMSE among the evaluated cities.
+- Prediction RMSE increased across short, medium and long distance bands.
+- Orders with missing distance information had substantially higher prediction error.
+
+These findings indicate that ETA prediction reliability is lower for orders with missing distance information.
+
+### 9.8 Saved Model and Reproducibility
+
+The final trained ETA pipeline is saved at:
+
+`models/eta_pipeline.joblib`
+
+The saved pipeline includes feature engineering, preprocessing and the trained Ridge Regression estimator.
+
+The saved model file size is approximately 3.4 KB.
+
+The model was reloaded successfully and used to generate predictions for five test records.
+
+Detailed methodology and results are documented in:
+
+`reports/partB_eta_model.md`
+
+Supporting experiment and analysis outputs are stored in the `reports/` and `experiments/` directories.
+
+## 10. Reproducibility and Data Leakage Prevention
 
 - The train-test split uses `random_state=42`.
 - The split is stratified on the `cancelled` column.
@@ -340,25 +485,38 @@ These results indicate statistical associations and differences in the analysed 
 - The same training-derived imputation values are applied to testing data.
 - EDA and hypothesis testing use training data only.
 - The original split datasets are retained separately from the imputed datasets.
-
-## 10. Project Status
+## 11. Project Status
 
 ### Part A – Data Foundation and Statistical Audit
 
 - Synthetic data generation: Completed.
 - Initial raw data inspection: Completed.
-- Cleaning Steps 1–4: Executed.
+- Data cleaning Steps 1–4: Completed.
 - Data validation assertions: Passed.
 - Stratified train-test split: Passed.
-- Training-only outlier detection: Passed.
-- Training-only imputation: Passed.
-- Restaurant and customer merge: Passed.
+- Training-only outlier detection: Completed.
+- Training-only imputation: Completed.
+- Restaurant and customer merge: Completed.
 - Pandas and NumPy comparison: Passed.
-- Exploratory data analysis: Executed.
-- Hypothesis testing: Executed.
+- Exploratory data analysis: Completed.
+- Hypothesis testing: Completed.
+- Documentation and GitHub publication: Completed.
 
-**Part A implementation: All eight tasks have been executed. Final documentation and acceptance-criteria verification remain in progress.**
+### Part B – Stage 1: Delivery-Time (ETA) Regression
 
-## 11. Academic Purpose
+- Feature engineering and leakage register: Completed.
+- Linear Regression and KNN evaluation: Completed.
+- Ridge, Lasso and ElasticNet evaluation: Completed.
+- Random Forest and XGBoost evaluation: Completed.
+- Hyperparameter tuning: Completed.
+- Experiment tracking: Completed.
+- Final model evaluation: Passed.
+- Residual and segment analysis: Completed.
+- Model saving and reload verification: Passed.
+- Documentation and GitHub publication: Completed.
+
+**Current Progress:** Part A and Part B Stage 1 have been completed and published to the `main` branch.
+
+## 12. Academic Purpose
 
 This project is developed as an academic AI/ML capstone to demonstrate data preprocessing, statistical analysis, machine learning, information retrieval, API development, model monitoring and responsible AI practices.
