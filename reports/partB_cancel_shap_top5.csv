@@ -1,0 +1,6 @@
+feature,mean_abs_shap
+numeric__distance_km,0.5001535
+numeric__order_value_inr,0.48988858
+categorical__payment_mode_cod,0.4128659
+numeric__promo_used,0.27051267
+numeric__avg_prep_min,0.1711219

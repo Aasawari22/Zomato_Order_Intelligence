@@ -1,0 +1,14 @@
+{
+    "selected_model": "Logistic Regression",
+    "threshold": 0.1,
+    "selection_method": "Five-fold out-of-fold training probabilities",
+    "cv_n_splits": 5,
+    "cv_shuffle": true,
+    "cv_random_state": 42,
+    "threshold_min": 0.05,
+    "threshold_max": 0.95,
+    "threshold_step": 0.01,
+    "false_negative_cost_inr": 120,
+    "false_positive_cost_inr": 15,
+    "minimum_oof_cost_per_1000_inr": 6189.38127090301
+}

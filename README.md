@@ -485,7 +485,157 @@ Supporting experiment and analysis outputs are stored in the `reports/` and `exp
 - The same training-derived imputation values are applied to testing data.
 - EDA and hypothesis testing use training data only.
 - The original split datasets are retained separately from the imputed datasets.
-## 11. Project Status
+
+
+## 11. Part B – Stage 2: Cancellation-Risk Classification
+
+### 11.1 Objective
+
+The objective of Part B Stage 2 is to build a machine learning classification pipeline that predicts whether a food delivery order will be cancelled.
+
+The target variable is `cancelled`, with:
+
+- 0: Order not cancelled.
+- 1: Order cancelled.
+
+The business cost assumptions are ₹120 for a false negative and ₹15 for a false positive.
+
+### 11.2 Class Imbalance and Baseline
+
+The training dataset contains 9,568 observations, including 626 cancelled orders and 8,942 non-cancelled orders.
+
+The cancellation rate is approximately 6.54%.
+
+A never-cancelled dummy classifier achieves approximately 93.46% accuracy, demonstrating why accuracy alone is not an appropriate headline metric for this imbalanced classification problem.
+
+The no-skill baseline PR-AUC is approximately 0.0654.
+
+### 11.3 Leakage Audit
+
+A deliberately leaky Logistic Regression model was evaluated using `delivery_time_min` and `refund_issued`.
+
+Its test ROC-AUC was approximately 0.9978, demonstrating the effect of information unavailable at the initial order-time prediction stage.
+
+These columns were excluded from subsequent cancellation-risk models.
+
+`prep_time_min` and `rider_load` were also excluded from initial order-time prediction because they may not be available when the order is placed.
+
+### 11.4 Models and Cross-Validation
+
+Five classification approaches were compared using the same stratified five-fold cross-validation splits:
+
+1. Logistic Regression.
+2. Class-weighted Logistic Regression.
+3. Logistic Regression with SMOTE.
+4. Class-weighted Random Forest.
+5. XGBoost with `scale_pos_weight`.
+
+SMOTE was applied only within training folds using an imbalanced-learn pipeline.
+
+Mean PR-AUC was used as the primary model-selection metric.
+
+Logistic Regression achieved the highest mean PR-AUC of 0.2058, with a fold standard deviation of 0.0229.
+
+The difference from the second-best model was smaller than one fold standard deviation, so the comparison was recorded as a near-tie.
+
+### 11.5 Decision Tree and Gini Impurity
+
+An unrestricted Gini decision tree achieved:
+
+- Training PR-AUC: 1.0000.
+- Test PR-AUC: 0.0735.
+
+A pruned tree with maximum depth 5 and minimum leaf size 20 achieved:
+
+- Training PR-AUC: 0.2218.
+- Test PR-AUC: 0.2005.
+
+Manual root Gini impurity calculation agreed with scikit-learn within the required tolerance of 1e-9.
+
+The pruned tree rules were exported to a text report.
+
+### 11.6 Cost-Sensitive Threshold Optimization
+
+The final Logistic Regression model's classification threshold was selected using five-fold out-of-fold training probabilities.
+
+The selected threshold was 0.10.
+
+| Metric | Threshold 0.10 | Threshold 0.50 |
+|---|---:|---:|
+| Precision | 0.1885 | 0.6364 |
+| Recall | 0.5223 | 0.0446 |
+| Test cost per 1,000 orders | ₹5,976.17 | ₹7,550.17 |
+
+The selected threshold reduced the reported test cost by approximately 20.85% compared with the default threshold of 0.50.
+
+The selected threshold and business cost assumptions are stored in `models/cancel_threshold.json`.
+
+### 11.7 SHAP Explainability
+
+XGBoost was used for the required tree-based SHAP analysis.
+
+The five highest global mean absolute SHAP features were:
+
+1. Distance.
+2. Order value.
+3. COD payment mode.
+4. Promo usage.
+5. Average preparation time.
+
+Individual SHAP explanations were generated for the highest-risk, near-median-risk and lowest-risk test orders.
+
+The SHAP additivity checks passed with an absolute difference below 0.0001 for all three observations.
+
+### 11.8 Final Pipeline and Reproducibility
+
+The selected Logistic Regression pipeline was fitted using all 9,568 training observations.
+
+The pipeline includes:
+
+- Restaurant-frequency feature engineering.
+- The `build_features()` transformation.
+- Numerical and categorical preprocessing.
+- Logistic Regression classification.
+
+The saved pipeline is:
+
+`models/cancel_pipeline.joblib`
+
+Its size is approximately 9.4 KB, below the 25 MB limit.
+
+The pipeline was reloaded successfully in a separate Python process and generated predictions and probabilities for five test orders.
+
+Detailed methodology and results are documented in:
+
+`reports/partB_cancel_risk.md`
+
+### 11.9 Stage 2 Output Files
+
+Important Stage 2 outputs include:
+
+| File | Purpose |
+|---|---|
+| `src/cancel_preprocessing.py` | Cancellation preprocessing configuration |
+| `src/cancel_features.py` | Reusable restaurant-frequency feature builder |
+| `scripts/partB_cancel_baseline.py` | Class imbalance and baseline evaluation |
+| `scripts/partB_cancel_leakage.py` | Leakage audit |
+| `scripts/partB_cancel_logistic.py` | Logistic Regression baselines |
+| `scripts/partB_cancel_model_comparison.py` | Five-model cross-validation |
+| `scripts/partB_cancel_decision_tree.py` | Decision tree and Gini analysis |
+| `scripts/partB_cancel_threshold.py` | Cost-sensitive threshold optimization |
+| `scripts/partB_cancel_shap.py` | SHAP explainability |
+| `scripts/partB_cancel_pipeline.py` | Final pipeline training and saving |
+| `scripts/test_cancel_pipeline.py` | Pipeline reload and prediction verification |
+| `models/cancel_pipeline.joblib` | Final cancellation-risk pipeline |
+| `models/cancel_threshold.json` | Selected threshold and business costs |
+| `reports/partB_cancel_model_comparison.csv` | Cross-validation comparison |
+| `reports/partB_cancel_five_predictions.csv` | Five Logistic Regression predictions |
+| `reports/partB_cancel_tree_rules.txt` | Pruned decision tree rules |
+| `reports/partB_cancel_shap_top5.csv` | Global SHAP importance |
+| `reports/partB_cancel_shap_details.md` | Individual SHAP explanations |
+
+
+## 12. Project Status
 
 ### Part A – Data Foundation and Statistical Audit
 
@@ -515,8 +665,20 @@ Supporting experiment and analysis outputs are stored in the `reports/` and `exp
 - Model saving and reload verification: Passed.
 - Documentation and GitHub publication: Completed.
 
-**Current Progress:** Part A and Part B Stage 1 have been completed and published to the `main` branch.
+### Part B – Stage 2: Cancellation-Risk Classification
 
-## 12. Academic Purpose
+- Class imbalance and baseline evaluation: Completed.
+- Leakage audit: Completed.
+- Logistic Regression baseline evaluation: Completed.
+- Five-model stratified cross-validation: Completed.
+- Decision tree and Gini impurity verification: Passed.
+- Cost-sensitive threshold optimization: Completed.
+- SHAP explainability and additivity verification: Passed.
+- Final cancellation pipeline saving and reload: Passed.
+- Documentation: Completed.
+
+**Current Progress:** Part A and Part B Stages 1 and 2 have been completed locally. Stage 2 GitHub publication is pending.
+
+## 13. Academic Purpose
 
 This project is developed as an academic AI/ML capstone to demonstrate data preprocessing, statistical analysis, machine learning, information retrieval, API development, model monitoring and responsible AI practices.
