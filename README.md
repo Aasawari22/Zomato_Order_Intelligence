@@ -635,6 +635,100 @@ Important Stage 2 outputs include:
 | `reports/partB_cancel_shap_details.md` | Individual SHAP explanations |
 
 
+## 11.10 Part B – Stage 3: Neural Network Challenger
+
+### Objective
+
+Develop a PyTorch neural network for cancellation-risk prediction and compare its performance with the selected Stage 2 Logistic Regression model.
+
+The implementation reuses the same training and test datasets and the fitted Stage 2 preprocessing pipeline. Preprocessed features are converted into dense NumPy arrays.
+
+### Neural Network Architecture
+
+The network uses the following architecture:
+
+- Input layer: 29 features.
+- First hidden layer: 64 neurons, Batch Normalisation and ReLU.
+- Second hidden layer: 32 neurons, Batch Normalisation and ReLU.
+- Output layer: 1 logit without Batch Normalisation or ReLU.
+- Linear layers use He (Kaiming) initialisation.
+
+Parameter count verification:
+
+| Calculation | Parameters |
+|---|---:|
+| Manual formula | 4,225 |
+| PyTorch `sum(p.numel() for p in model.parameters())` | 4,225 |
+
+Both parameter counts matched and the assertion passed.
+
+### Training Configuration
+
+| Setting | Value |
+|---|---|
+| Loss | BCEWithLogitsLoss |
+| Positive-class weighting | 14.277445 |
+| Optimizer | Adam |
+| Batch size | 256 |
+| Validation split | 20%, stratified |
+| Random state | 42 |
+| Initial learning rate | 0.001 |
+| Scheduler | ReduceLROnPlateau |
+| Early-stopping patience | 8 |
+| Maximum epochs | 60 |
+
+The model achieved its best validation PR-AUC of 0.216291 at epoch 9. The learning rate was reduced at epochs 13 and 17. Early stopping was triggered at epoch 17.
+
+### Checkpoint and Reload Verification
+
+The best model weights were saved to:
+
+`models/cancel_mlp.pt`
+
+The checkpoint was loaded into a freshly constructed model. The maximum difference between the original and reloaded validation logits was 0.0000000000, passing the required 1e-6 tolerance.
+
+### Final Test-Set Comparison
+
+The primary comparison uses thresholds selected without test labels:
+
+- Logistic Regression: 0.10, selected using Stage 2 training out-of-fold predictions.
+- Neural Network: 0.69, selected using validation-set cost minimisation.
+
+Both models were evaluated on the same 2,392 test observations.
+
+| Metric | Stage 2 Logistic Regression | PyTorch Neural Network |
+|---|---:|---:|
+| Threshold | 0.10 | 0.69 |
+| PR-AUC | 0.246429 | 0.242852 |
+| Recall | 0.522293 | 0.382166 |
+| Precision | 0.188506 | 0.206897 |
+| Cost per 1,000 orders (INR) | 5,976.17 | 6,308.53 |
+
+An additional comparison using a common threshold of 0.10 was also performed and documented in `reports/partB_neural_challenger.md`.
+
+### Model Recommendation
+
+Stage 2 Logistic Regression remains the preferred cancellation-risk model. It achieved slightly higher PR-AUC, higher recall and lower operating cost than the neural network at their independently selected thresholds. It is also easier to interpret. The neural network remains a useful challenger but does not justify replacing Logistic Regression under the specified business cost assumptions.
+
+### Stage 3 Output Files
+
+| File | Purpose |
+|---|---|
+| `src/cancel_mlp.py` | PyTorch neural-network architecture and parameter-count calculation |
+| `scripts/test_cancel_mlp.py` | Architecture and parameter-count verification |
+| `scripts/test_cancel_mlp_training_setup.py` | Loss function and optimizer verification |
+| `scripts/test_cancel_mlp_data.py` | DataLoader and validation split verification |
+| `scripts/test_cancel_mlp_one_epoch.py` | One-epoch training-loop verification |
+| `scripts/partB_neural_challenger.py` | Full neural-network training, scheduler, early stopping and checkpoint saving |
+| `scripts/partB_neural_comparison.py` | Final test-set model comparison |
+| `models/cancel_mlp.pt` | Saved best neural-network checkpoint |
+| `models/cancel_mlp_threshold.json` | Threshold selection documentation |
+| `reports/partB_neural_challenger.md` | Detailed Stage 3 methodology, epoch history and model recommendation |
+| `reports/partB_neural_epoch_history.csv` | Epoch-level training history |
+| `reports/partB_neural_comparison.csv` | Final test-set comparison results |
+| `reports/partB_neural_common_threshold_comparison.csv` | Supplementary test comparison using a common threshold of 0.10 |
+
+
 ## 12. Project Status
 
 ### Part A – Data Foundation and Statistical Audit
@@ -677,7 +771,23 @@ Important Stage 2 outputs include:
 - Final cancellation pipeline saving and reload: Passed.
 - Documentation: Completed.
 
-**Current Progress:** Part A and Part B Stages 1 and 2 have been completed locally. Stage 2 GitHub publication is pending.
+
+### Part B – Stage 3: Neural Network Challenger
+
+- Neural-network architecture and He initialisation: Passed.
+- Manual and PyTorch parameter-count verification: Passed.
+- Weighted BCE loss and Adam optimizer: Completed.
+- DataLoader and stratified validation split: Passed.
+- Training loop and gradient-free validation: Passed.
+- Learning-rate scheduler: Completed.
+- Early stopping on validation PR-AUC: Passed.
+- Best checkpoint saving and reload verification: Passed.
+- Final test-set comparison: Completed.
+- Model recommendation: Completed.
+- Documentation: Completed.
+
+
+**Current Progress:** Part A and Part B Stages 1, 2 and 3 have been completed locally. Final Stage 3 Git verification and GitHub publication are pending.
 
 ## 13. Academic Purpose
 

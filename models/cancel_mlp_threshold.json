@@ -1,0 +1,10 @@
+{
+    "stage2_logistic_regression_threshold": 0.1,
+    "stage2_selection_method": "Training out-of-fold cost minimization",
+    "mlp_threshold": 0.69,
+    "mlp_selection_method": "Validation-set cost minimization",
+    "mlp_validation_cost_per_1000_inr": 6097.1786833855795,
+    "supplementary_common_threshold": 0.1,
+    "false_negative_cost_inr": 120,
+    "false_positive_cost_inr": 15
+}
