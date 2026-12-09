@@ -729,7 +729,120 @@ Stage 2 Logistic Regression remains the preferred cancellation-risk model. It ac
 | `reports/partB_neural_common_threshold_comparison.csv` | Supplementary test comparison using a common threshold of 0.10 |
 
 
-## 12. Project Status
+## 12. Part C — Customer Segmentation, Anomaly Detection and Restaurant Recommendation
+
+### 12.1 Objective
+
+Part C develops the customer intelligence layer of the Zomato Order Intelligence Platform through three main capabilities:
+
+- Customer segmentation using K-Means clustering.
+- Abnormal basket detection using statistical methods and Isolation Forest.
+- Restaurant recommendations using item-based collaborative filtering.
+
+### 12.2 Customer Segmentation
+
+The `customers.csv` dataset contains 1,800 customers. Four behavioural features were standardised:
+
+- `monthly_orders`
+- `avg_order_value_inr`
+- `promo_share`
+- `late_night_share`
+
+K-Means was evaluated for K=2 to K=7 using 10 initialisations and random seed 42.
+
+K=3 was selected using both the WCSS elbow and Dunn index.
+
+The selected three segments are:
+
+| Segment | Customers | Business Name | Main Behaviour |
+|---|---:|---|---|
+| 0 | 338 | Premium Night Owls | Higher order value and late-night ordering |
+| 1 | 842 | Occasional Value Seekers | Lower order frequency and order value |
+| 2 | 620 | Promotion-Driven Regulars | Higher order frequency and promotional usage |
+
+Recommended actions include premium late-night recommendations, affordable repeat-order incentives and personalised loyalty promotions.
+
+### 12.3 Principal Component Analysis
+
+PCA was fitted on the four standardised customer features.
+
+| Component | Explained Variance Ratio |
+|---|---:|
+| PC1 | 0.534105 |
+| PC2 | 0.404573 |
+| PC3 | 0.033699 |
+| PC4 | 0.027622 |
+
+Three components retain at least 95% of the total variance (97.2378%).
+
+The two-dimensional PCA centroid coordinates and detailed segment profiles are documented in the Part C report and supporting CSV files.
+
+### 12.4 Anomaly Detection
+
+The cleaned training and testing datasets were combined, resulting in 11,960 orders. The 120 known abnormal order IDs in `anomaly_truth.csv` were used as evaluation labels.
+
+Three detection methods were compared:
+
+1. Z-score on `order_value_inr`, using an absolute threshold above 3.
+2. IQR rule on `order_value_inr`, using 1.5 × IQR fences.
+3. Isolation Forest using `items`, `order_value_inr`, `distance_km`, `prep_time_min` and `rider_load`, with contamination 0.01 and seed 42.
+
+| Method | Flagged Count | True Positives | Precision | Recall | F1 |
+|---|---:|---:|---:|---:|---:|
+| Z-score | 120 | 120 | 1.000 | 1.000 | 1.000 |
+| IQR | 156 | 120 | 0.769 | 1.000 | 0.870 |
+| Isolation Forest (0.01) | 120 | 117 | 0.975 | 0.975 | 0.975 |
+
+Isolation Forest sensitivity was also evaluated at contamination levels 0.005, 0.01 and 0.02. The 0.01 setting achieved the best balanced F1 score of 0.975.
+
+The cleaned order-value skewness was 10.4566, indicating strong positive skewness. With strong skew, mean and standard deviation may be unrepresentative and can be masked by extreme values. Therefore, Z-score should not be used as the sole production anomaly detector.
+
+### 12.5 Item-Based Collaborative Filtering
+
+The `interactions.csv` dataset contains 19,694 user-restaurant ratings, covering 2,996 users and 80 restaurants.
+
+The user-restaurant matrix sparsity is 91.78%.
+
+An 80:20 random rating split was performed using seed 42. User means and item-item cosine similarities were fitted using training ratings only for evaluation.
+
+| Model | Test RMSE |
+|---|---:|
+| Global mean baseline | 1.175105 |
+| Item-based collaborative filtering | 1.005450 |
+
+The item-based model reduced RMSE by approximately 14.44% relative to the global-mean baseline.
+
+After evaluation, the model was refitted on all available interactions. The required top-five restaurant recommendation lists were generated for users 1, 2 and 3, excluding restaurants already rated by each user.
+
+All 15 recommended restaurant IDs matched the reference lists.
+
+### 12.6 Part C Output Files
+
+**Scripts**
+
+| File | Purpose |
+|---|---|
+| `scripts/partC_segmentation.py` | Customer standardisation, K-Means evaluation, segment profiles and PCA |
+| `scripts/partC_anomaly_detection.py` | Z-score, IQR and Isolation Forest comparison |
+| `scripts/partC_anomaly_sensitivity.py` | Isolation Forest contamination sensitivity analysis |
+| `scripts/partC_recommender.py` | Item-based collaborative filtering, RMSE evaluation and recommendations |
+
+**Reports and supporting results**
+
+| File | Purpose |
+|---|---|
+| `reports/partC_customer_intelligence.md` | Consolidated Part C methodology, results and interpretation |
+| `reports/partC_k_selection.csv` | WCSS and Dunn index for K=2 to K=7 |
+| `reports/partC_segment_profiles.csv` | Segment sizes and original feature means |
+| `reports/partC_pca_variance.csv` | PCA explained variance |
+| `reports/partC_pca_centroids.csv` | Two-dimensional PCA centroid coordinates |
+| `reports/partC_anomaly_comparison.csv` | Three-method anomaly comparison |
+| `reports/partC_anomaly_sensitivity.csv` | Isolation Forest sensitivity results |
+| `reports/partC_recommender_evaluation.csv` | Global-mean and item-based RMSE |
+| `reports/partC_top_recommendations.csv` | Top-five recommendations for users 1, 2 and 3 |
+
+
+## 13. Project Status
 
 ### Part A – Data Foundation and Statistical Audit
 
@@ -786,9 +899,24 @@ Stage 2 Logistic Regression remains the preferred cancellation-risk model. It ac
 - Model recommendation: Completed.
 - Documentation: Completed.
 
+### Part C — Customer Intelligence
 
-**Current Progress:** Part A and Part B Stages 1, 2 and 3 have been completed locally. Final Stage 3 Git verification and GitHub publication are pending.
+- Customer feature standardisation: Completed.
+- K-Means evaluation for K=2 to K=7: Completed.
+- WCSS and Dunn index comparison: Completed.
+- Selection of three customer segments: Completed.
+- Segment profiling and business recommendations: Completed.
+- PCA explained variance and centroid analysis: Completed.
+- Three-method anomaly detection: Completed.
+- Isolation Forest sensitivity analysis: Completed.
+- Item-based collaborative filtering: Completed.
+- Held-out RMSE comparison: Passed.
+- Top-five recommendation reference checks: Passed.
+- Consolidated Part C report: Completed.
+- README documentation: Completed.
 
-## 13. Academic Purpose
+**Current Progress:** Part A, Part B Stages 1–3 and Part C have been completed locally. Part C Git verification and GitHub publication are pending.
+
+## 14. Academic Purpose
 
 This project is developed as an academic AI/ML capstone to demonstrate data preprocessing, statistical analysis, machine learning, information retrieval, API development, model monitoring and responsible AI practices.
