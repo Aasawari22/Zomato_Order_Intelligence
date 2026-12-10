@@ -915,7 +915,51 @@ All 15 recommended restaurant IDs matched the reference lists.
 - Consolidated Part C report: Completed.
 - README documentation: Completed.
 
-**Current Progress:** Part A, Part B Stages 1–3 and Part C have been completed locally. Part C Git verification and GitHub publication are pending.
+**Part C Git Status:** Completed, committed and pushed to GitHub.
+
+## 13. Part D — Support Assistant
+
+### Task 1: Prompt-Engineered Ticket Triage
+
+**Status: Implemented and evaluated using the permitted deterministic stub.**
+
+- Created zero-shot and few-shot prompt templates.
+- Defined six allowed ticket categories: account, delivery_delay, food_quality, payment_failure, refund and wrong_item.
+- Selected six few-shot examples, one per category.
+- Verified that few-shot example texts do not overlap with the fixed 100-ticket evaluation sample.
+- Implemented deterministic keyword-based classification with JSON output validation.
+- Evaluated both prompts on the same 100 tickets using `random_state=42`.
+- Calculated accuracy, invalid-output rate, per-class precision and recall, and confusion matrices.
+- Documented the limitations of the deterministic stub.
+
+**Evaluation results:**
+
+| Metric | Zero-shot | Few-shot |
+|---|---:|---:|
+| Accuracy | 1.0000 | 1.0000 |
+| Invalid outputs | 0 | 0 |
+| Invalid-output rate | 0.0000 | 0.0000 |
+
+**Implementation files:**
+
+- `prompts/triage_zero_shot.txt`
+- `prompts/triage_few_shot.txt`
+- `scripts/partD_task1_triage.py`
+- `reports/partD_support_assistant.md`
+
+**Methodological limitation:** The deterministic stub applies the same keyword rules to both prompts and does not learn from the few-shot examples. Therefore, the evaluation does not measure the actual benefit of few-shot prompting with a generative language model.
+
+### Task 2: Retrieval Index
+
+**Status: Pending.**
+
+### Part D Progress
+
+- Task 1: Implementation and evaluation completed; final verification and Git commit pending.
+- Task 2: Pending.
+- Tasks 3–6: Pending.
+
+**Current Progress:** Parts A, B (Stages 1–3), and C have been completed, committed and published. Part D is in progress.
 
 ## 14. Academic Purpose
 
