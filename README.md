@@ -949,14 +949,48 @@ All 15 recommended restaurant IDs matched the reference lists.
 
 **Methodological limitation:** The deterministic stub applies the same keyword rules to both prompts and does not learn from the few-shot examples. Therefore, the evaluation does not measure the actual benefit of few-shot prompting with a generative language model.
 
+
 ### Task 2: Retrieval Index
 
-**Status: Pending.**
+**Status: Implemented and verified.**
 
-### Part D Progress
+- Loaded all 18 policy documents from `data/help_center.json`.
+- Preserved policy identifiers in indexed strings using the `doc_id: text` format.
+- Used `RecursiveCharacterTextSplitter` with a 300-character chunk size and zero overlap.
+- Verified that all 18 policies remain individual, self-contained chunks.
+- Measured the longest policy text (130 characters) and longest indexed string (142 characters).
+- Generated normalized 384-dimensional embeddings using `sentence-transformers/all-MiniLM-L6-v2` on CPU.
+- Asserted embedding dimensions and unit-vector norms within `1e-6`.
+- Created a persistent ChromaDB collection using cosine distance.
+- Extracted two-letter policy categories from policy IDs and stored them as metadata.
+- Verified a metadata-filtered refund query returned three results.
+- Confirmed the persisted collection contains 18 records and uses `hnsw:space = cosine`.
+- Added a rebuild script; the generated `chroma_store/` directory is excluded from Git.
 
-- Task 1: Implementation and evaluation completed; final verification and Git commit pending.
-- Task 2: Pending.
+**Implementation files:**
+
+- `requirements.txt`
+- `scripts/partD_build_index.py`
+- `reports/partD_retrieval_index.md`
+
+**Index configuration and results:**
+
+| Property | Result |
+|---|---:|
+| Policy documents | 18 |
+| Chunks | 18 |
+| Longest policy text | 130 characters |
+| Longest indexed string | 142 characters |
+| Embedding model | all-MiniLM-L6-v2 |
+| Embedding dimension | 384 |
+| Distance metric | Cosine |
+| Refund-filtered results | 3 |
+| Persisted collection count | 18 |
+
+-### Part D Progress
+
+- Task 1: Completed, committed and pushed to GitHub.
+- Task 2: Implementation and verification completed; Git commit and push pending.
 - Tasks 3–6: Pending.
 
 **Current Progress:** Parts A, B (Stages 1–3), and C have been completed, committed and published. Part D is in progress.
