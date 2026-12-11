@@ -987,13 +987,56 @@ All 15 recommended restaurant IDs matched the reference lists.
 | Refund-filtered results | 3 |
 | Persisted collection count | 18 |
 
--### Part D Progress
+
+### Task 3: Dense, Sparse, Hybrid and Cross-Encoder Retrieval Evaluation
+
+**Status: Implemented and evaluated.**
+
+- Evaluated all 16 questions from `data/golden_set.json` against the 18 indexed policy documents.
+- Implemented dense retrieval using cosine similarity with the existing `all-MiniLM-L6-v2` embeddings and persistent ChromaDB collection.
+- Implemented BM25 sparse retrieval using the required regex tokenizer: `re.findall(r"[a-z0-9]+", text.lower())`.
+- Restricted BM25 results to documents with strictly positive BM25 scores.
+- Implemented hybrid retrieval by fusing the top 10 dense and top 10 BM25 results using Reciprocal Rank Fusion (RRF), with `k = 60`.
+- Implemented cross-encoder reranking of the hybrid top 10 using `cross-encoder/ms-marco-MiniLM-L-6-v2`.
+- Recorded the expected document rank for every question and retriever, using `miss` when the expected document was absent from the top 10.
+- Calculated Hit Rate@3 and Mean Reciprocal Rank (MRR) for all four retrieval methods.
+- Documented two retrieval failure analyses, including vocabulary mismatches and retrieval improvement observations.
+
+**Evaluation results:**
+
+| Retriever | Hit Rate@3 | MRR |
+|---|---:|---:|
+| Dense | 0.8125 | 0.8104 |
+| BM25 | 0.7500 | 0.6224 |
+| Hybrid RRF | 0.8750 | 0.7439 |
+| Cross-encoder | 0.8750 | 0.8620 |
+
+**Key observations:**
+
+- Hybrid RRF achieved the highest Hit Rate@3 of 0.8750.
+- Cross-encoder reranking achieved the highest MRR of 0.8620.
+- The delivery-partner contact question exposed a vocabulary mismatch between customer wording and policy wording.
+- Dense and hybrid retrieval improved the ranking of the wrong or missing food-item refund policy compared with BM25 and cross-encoder reranking.
+
+**Implementation files:**
+
+- `scripts/partD_task3_retrieval.py`
+- `reports/partD_retrieval_evaluation.md`
+
+**Reproducibility:**
+
+Run `python -m scripts.partD_task3_retrieval` from the repository root. The script reuses the persistent Task 2 ChromaDB collection and does not rebuild the index.
+
+
+-
+### Part D Progress
 
 - Task 1: Completed, committed and pushed to GitHub.
-- Task 2: Implementation and verification completed; Git commit and push pending.
-- Tasks 3–6: Pending.
+- Task 2: Completed, committed and pushed to GitHub.
+- Task 3: Implemented, evaluated and verified; Git commit and push pending.
+- Tasks 4–6: Pending.
 
-**Current Progress:** Parts A, B (Stages 1–3), and C have been completed, committed and published. Part D is in progress.
+**Current Progress:** Parts A, B (Stages 1–3), and C are completed, committed and pushed. Part D Tasks 1–3 are implemented and evaluated. Part D is in progress.
 
 ## 14. Academic Purpose
 
