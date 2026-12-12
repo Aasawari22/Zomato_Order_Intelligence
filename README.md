@@ -1027,16 +1027,37 @@ All 15 recommended restaurant IDs matched the reference lists.
 
 Run `python -m scripts.partD_task3_retrieval` from the repository root. The script reuses the persistent Task 2 ChromaDB collection and does not rebuild the index.
 
+### Task 4: Grounded Answers and Similarity Guardrail
 
--
+**Status: Implemented and evaluated using a deterministic extractive stub.**
+
+- Created `prompts/rag_answer.txt` with the policy-assistant role, context-only answering instructions, retrieved context and customer-question placeholders.
+- Created `data/oos_questions.json` containing eight out-of-scope questions: four near-domain and four far-domain.
+- Implemented the best-performing Task 3 retrieval pipeline: hybrid Reciprocal Rank Fusion followed by cross-encoder reranking.
+- Implemented the dense cosine similarity guardrail using `1 - cosine distance` from the ChromaDB cosine collection.
+- Configured the exact refusal response: `I don't have information about that. Please contact support.`
+- Evaluated six thresholds: 0.25, 0.30, 0.35, 0.40, 0.45 and 0.50.
+- Selected threshold **0.30**, achieving a combined correct-behaviour rate of **0.8750 (21/24)**.
+- Generated `reports/partD_grounded_answers.md` with the threshold comparison, selected threshold, golden-question results, OOS results and limitations.
+- Documented the limitation that the deterministic stub returns retrieved policy text and does not demonstrate generative fluency.
+
+**Selected threshold results:**
+- Golden questions passing the guardrail: 16/16 (100%).
+- Out-of-scope questions refused: 5/8 (62.50%).
+- Combined correct-behaviour rate: 21/24 (87.50%).
+
+**Important limitation:** Passing the similarity guardrail does not guarantee that the retrieved policy answers the question. Some golden and near-domain OOS answers are irrelevant. These limitations are retained for further evaluation in Task 6.
+
 ### Part D Progress
 
 - Task 1: Completed, committed and pushed to GitHub.
 - Task 2: Completed, committed and pushed to GitHub.
-- Task 3: Implemented, evaluated and verified; Git commit and push pending.
-- Tasks 4–6: Pending.
+- Task 3: Completed, committed and pushed to GitHub.
+- Task 4: Implemented and evaluated; final documentation and Git commit pending.
+- Tasks 5–6: Pending.
 
-**Current Progress:** Parts A, B (Stages 1–3), and C are completed, committed and pushed. Part D Tasks 1–3 are implemented and evaluated. Part D is in progress.
+**Current Progress:** Parts A, B (Stages 1–3), and C are completed, committed and pushed. Part D Tasks 1–3 are completed, committed and pushed. Task 4 is implemented and evaluated. Part D remains in progress.
+
 
 ## 14. Academic Purpose
 
