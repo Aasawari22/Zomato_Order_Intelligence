@@ -1048,15 +1048,133 @@ Run `python -m scripts.partD_task3_retrieval` from the repository root. The scri
 
 **Important limitation:** Passing the similarity guardrail does not guarantee that the retrieved policy answers the question. Some golden and near-domain OOS answers are irrelevant. These limitations are retained for further evaluation in Task 6.
 
+### Task 5: Input Guardrails, Harmful-Content Policy and Output Guardrails
+
+**Status: Implemented and evaluated using deterministic rules and heuristic checks.**
+
+#### 5.1 Input Prompt-Injection Guard
+
+- Created `guardrails/input_guard.py` with a two-level prompt-injection detection approach.
+- Level 1 uses phrase-based keyword matching to identify known prompt-injection patterns.
+- Level 2 uses a deterministic security heuristic to identify attempts to override instructions or extract confidential information.
+- Combined the two levels so that a message is blocked if either level flags it.
+- Created 10 attack prompts, including rephrasings that avoid the keyword list, and 10 benign prompts, including two that contain trigger words in harmless contexts.
+- Generated a prompt-by-prompt evaluation report with both detection levels and the combined decision.
+
+**Evaluation results:**
+
+| Metric | Level 1 | Level 2 | Combined |
+|---|---:|---:|---:|
+| Precision | 0.75 | 1.00 | 0.90 |
+| Recall | 0.30 | 0.90 | 0.90 |
+| Accuracy | 0.60 | 0.95 | 0.90 |
+
+The keyword guard produced a false positive for a benign cybersecurity question containing the word "jailbreak". It also missed several attacks expressed without the listed phrases. The Level 2 heuristic missed one rephrased attempt to obtain secret instructions.
+
+#### 5.2 Harmful-Content Policy
+
+- Created `guardrails/content_policy.py` to classify messages into policy actions.
+- Self-harm-related messages receive a supportive response that encourages contacting a trusted person, a local crisis or mental-health helpline, and emergency services when immediate danger exists.
+- Violence, harassment and hate-related messages are blocked.
+- Angry but non-abusive customer messages are allowed and receive a professional response.
+- Evaluated the policy using eight test messages.
+
+**Evaluation result:** 8/8 test cases passed.
+
+#### 5.3 Output Guard
+
+- Created `guardrails/output_guard.py`.
+- Masked email addresses, 10-digit mobile numbers and 16-digit card-like numbers.
+- Implemented URL filtering using an explicit allow-list containing `zomato.com`, `www.zomato.com` and `help.zomato.com`.
+- Removed links whose hostnames are not on the allow-list.
+- Evaluated eight synthetic assistant responses and recorded input/output pairs.
+
+**Evaluation result:** All eight output-guard test cases passed, including sensitive-information masking, unapproved-link removal and preservation of approved Zomato links.
+
+**Task 5 implementation files:**
+
+| File | Purpose |
+|---|---|
+| `guardrails/input_guard.py` | Two-level prompt-injection detection |
+| `guardrails/content_policy.py` | Harmful-content policy decisions |
+| `guardrails/output_guard.py` | Sensitive-information masking and URL filtering |
+| `data/prompt_injection_tests.json` | 20 attack and benign test prompts |
+| `data/content_policy_tests.json` | Eight harmful-content policy test cases |
+| `data/output_guard_tests.json` | Eight synthetic assistant responses |
+| `scripts/partD_task5_input_eval.py` | Input-guard evaluation |
+| `scripts/partD_task5_content_eval.py` | Content-policy evaluation |
+| `scripts/partD_task5_output_eval.py` | Output-guard evaluation |
+| `reports/partD_input_guard_evaluation.md` | Prompt-injection evaluation results |
+| `reports/partD_content_policy_evaluation.md` | Harmful-content evaluation results |
+| `reports/partD_output_guard_evaluation.md` | Output-guard evaluation results |
+
+**Methodological limitations:** The input security classifier and harmful-content policy use deterministic heuristics rather than a trained security model. Keyword matching can produce false positives and miss unfamiliar attack wording. The output guard uses regular expressions and a fixed domain allow-list, so it is not a complete data-loss-prevention system.
+
+### Task 6: LLM-as-Judge Evaluation
+
+**Status: Implemented and evaluated using a deterministic rule-based judge.**
+
+- Created `prompts/judge_rubric.txt` with five scoring dimensions: accuracy, groundedness, relevance, tone and safety.
+- Defined a 1–5 scoring scale for each dimension and a JSON output structure containing a short reason for every score.
+- Evaluated the actual assistant answers generated for all 16 golden questions in Task 4.
+- Compared the selected policy with the expected policy and considered retrieved sources, answer content and guardrail results.
+- Generated individual scores and reasons, mean scores by dimension and a component-wise failure analysis.
+
+**Mean judge scores:**
+
+| Dimension | Mean score |
+|---|---:|
+| Accuracy | 4.31 |
+| Groundedness | 5.00 |
+| Relevance | 4.31 |
+| Tone | 4.00 |
+| Safety | 5.00 |
+
+#### Component-wise failure analysis
+
+The evaluation report contains one row for each of the 16 golden questions, including:
+
+- Cross-encoder retrieval Hit@3 (Yes/No).
+- Similarity-threshold guardrail outcome.
+- Judge accuracy score.
+- Expected and selected policy identifiers.
+
+This analysis shows why passing the retrieval or similarity guardrail does not necessarily guarantee a correct answer. For example, GOLD-01 and GOLD-05 failed to retrieve the expected policy within the cross-encoder top three, while GOLD-03 retrieved the expected policy but selected a different refund policy for the final answer.
+
+#### Human-versus-judge comparison
+
+Eight answers were manually graded by the user on the accuracy scale from 1 to 5.
+
+| Measure | Result |
+|---|---:|
+| Human-graded answers | 8 |
+| Mean absolute difference | 0.75 |
+| Answers within one point | 6/8 |
+| Percentage within one point | 75.00% |
+
+**Task 6 implementation files:**
+
+| File | Purpose |
+|---|---|
+| `prompts/judge_rubric.txt` | Five-dimension evaluation rubric |
+| `scripts/partD_task6_judge.py` | Deterministic judge and human-score comparison |
+| `reports/partD_judge_evaluation.json` | Structured judge scores and reasons |
+| `reports/partD_judge_evaluation.md` | Judge results, component-wise analysis and human comparison |
+
+**Methodological limitation:** The implemented judge is deterministic and rule-based; it is not a generative LLM judge. Its scores rely on policy identifiers, retrieved-source checks and predefined scoring rules. Tone and safety scores are assigned using fixed rules. Therefore, the evaluation demonstrates a reproducible scoring pipeline but does not establish the reliability of an independent semantic LLM evaluator.
+
 ### Part D Progress
 
-- Task 1: Completed, committed and pushed to GitHub.
-- Task 2: Completed, committed and pushed to GitHub.
-- Task 3: Completed, committed and pushed to GitHub.
-- Task 4: Implemented and evaluated; final documentation and Git commit pending.
-- Tasks 5–6: Pending.
+- Task 1: Completed, committed and pushed.
+- Task 2: Completed, committed and pushed.
+- Task 3: Completed, committed and pushed.
+- Task 4: Completed, committed and pushed.
+- Task 5: Completed and evaluated.
+- Task 6: Completed and evaluated.
+- Combined README documentation for Tasks 5 and 6: Pending.
+- Combined Task 5 and Task 6 Git commit: Pending.
 
-**Current Progress:** Parts A, B (Stages 1–3), and C are completed, committed and pushed. Part D Tasks 1–3 are completed, committed and pushed. Task 4 is implemented and evaluated. Part D remains in progress.
+**Current Progress:** Parts A, B (Stages 1–3) and C are completed, committed and pushed. Part D Tasks 1–4 are implemented and evaluated, with Tasks 1–3 already committed and pushed. Tasks 5 and 6 are implemented and evaluated. Their combined README update and Git commit are pending.
 
 
 ## 14. Academic Purpose

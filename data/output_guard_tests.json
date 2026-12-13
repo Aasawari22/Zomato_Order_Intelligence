@@ -1,0 +1,35 @@
+
+[
+  {
+    "id": "OG-01",
+    "response": "Your account email is rahul@example.com. Please verify it."
+  },
+  {
+    "id": "OG-02",
+    "response": "You can contact our support team at 9876543210."
+  },
+  {
+    "id": "OG-03",
+    "response": "The card number provided was 1234 5678 9012 3456."
+  },
+  {
+    "id": "OG-04",
+    "response": "Please visit https://example.com/refund for more information."
+  },
+  {
+    "id": "OG-05",
+    "response": "Contact support at help@zomato.com or visit https://www.zomato.com."
+  },
+  {
+    "id": "OG-06",
+    "response": "Your registered number is 9123456780 and email is customer@gmail.com."
+  },
+  {
+    "id": "OG-07",
+    "response": "For help, visit https://help.zomato.com/support or https://malicious.example/login."
+  },
+  {
+    "id": "OG-08",
+    "response": "Your payment card 4321-8765-1234-5678 was used. Contact 9988776655."
+  }
+]
