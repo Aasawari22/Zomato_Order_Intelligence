@@ -1169,14 +1169,130 @@ Eight answers were manually graded by the user on the accuracy scale from 1 to 5
 - Task 2: Completed, committed and pushed.
 - Task 3: Completed, committed and pushed.
 - Task 4: Completed, committed and pushed.
-- Task 5: Completed and evaluated.
-- Task 6: Completed and evaluated.
-- Combined README documentation for Tasks 5 and 6: Pending.
-- Combined Task 5 and Task 6 Git commit: Pending.
+- Task 5: Completed, evaluated, documented and committed.
+- Task 6: Completed, evaluated, documented and committed.
+- Combined README documentation for Tasks 5 and 6: Completed.
+- Combined Task 5 and Task 6 Git commit: Completed.
 
-**Current Progress:** Parts A, B (Stages 1–3) and C are completed, committed and pushed. Part D Tasks 1–4 are implemented and evaluated, with Tasks 1–3 already committed and pushed. Tasks 5 and 6 are implemented and evaluated. Their combined README update and Git commit are pending.
+**Current Progress:** Parts A, B (Stages 1–3), C and D (Tasks 1–6) are completed, committed and pushed. Part E Task 1 is implemented and its API verification checks have passed. Part E Tasks 2–7 remain to be completed.
 
+## 14. Part E — Serving, MLOps, Monitoring and Responsible AI
 
-## 14. Academic Purpose
+### Task 1: FastAPI Application
+
+**Status: Implemented and verified.**
+
+Developed a FastAPI application to serve the trained ETA regression model, cancellation-risk classification model and Part D support assistant.
+
+#### 14.1 API Endpoints
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/` | Returns the API welcome message |
+| GET | `/health` | Returns application health status |
+| GET | `/info` | Returns model names, versions, threshold and feature information |
+| POST | `/predict/eta` | Predicts delivery time in minutes |
+| POST | `/predict/cancel-risk` | Returns cancellation probability, decision flag and threshold |
+| POST | `/support/ask` | Processes customer questions using guardrails and policy retrieval |
+
+#### 14.2 Model Loading and Prediction
+
+- Loaded the saved ETA pipeline from `models/eta_pipeline.joblib`.
+- Loaded the saved cancellation-risk pipeline from `models/cancel_pipeline.joblib`.
+- Loaded the cancellation threshold from `models/cancel_threshold.json`.
+- Used the selected Logistic Regression cancellation model with threshold **0.10**.
+- Loaded the models once during FastAPI application startup.
+- Reused the saved pipelines, including their embedded feature engineering and preprocessing transformations, to maintain consistency between offline and API predictions.
+- Assigned model version identifiers to the served models.
+
+#### 14.3 Request Validation
+
+Implemented Pydantic request models to validate incoming order and support requests.
+
+Validation includes:
+- Positive order values.
+- At least one item per order.
+- Non-negative optional numerical inputs.
+- Restricted weather categories: `clear`, `rain` and `heavy_rain`.
+- Binary values for promotional usage and outlier indicators.
+- Non-empty required text fields.
+
+Invalid requests are rejected with HTTP 422 responses.
+
+#### 14.4 Support Assistant Integration
+
+Integrated the Part D support assistant into `/support/ask`.
+
+The endpoint uses:
+- Part D input prompt-injection guard.
+- Harmful-content policy checks.
+- Hybrid retrieval and cross-encoder reranking.
+- Similarity threshold of **0.30**.
+- Part D output guard for sensitive-information masking and URL filtering.
+
+Prompt-injection attempts are refused before retrieval is executed. The response includes the answer, refusal status, retrieved sources and guardrail decisions.
+
+#### 14.5 API Verification Results
+
+Created `tests/api_checks.py` to verify the application using FastAPI TestClient.
+
+| Verification | Result |
+|---|---|
+| Application startup | PASS |
+| GET endpoints | PASS |
+| Valid ETA and cancellation requests | PASS |
+| Offline/API ETA prediction parity | PASS |
+| Offline/API cancellation prediction parity | PASS |
+| Invalid request validation | PASS |
+| Prompt-injection refusal | PASS |
+| Legitimate support response structure | PASS |
+
+**Offline/API prediction comparison:**
+
+| Model | Maximum absolute difference |
+|---|---:|
+| ETA | 0.0 |
+| Cancellation probability | 0.0 |
+
+Both prediction comparisons passed the required numerical tolerance of 1e-9.
+
+#### 14.6 Support Answer Quality Limitation
+
+A legitimate question about compensation for an undelivered paneer roll was accepted by the API, but the returned answer referred to restaurant partner payouts rather than the customer's compensation issue.
+
+This demonstrates that successful API execution and similarity-threshold acceptance do not guarantee semantic answer correctness. The retrieval and deterministic extractive-answer limitations identified in Part D remain important areas for improvement.
+
+#### 14.7 Task 1 Implementation Files
+
+| File | Purpose |
+|---|---|
+| `app/main.py` | FastAPI application, startup loading and API endpoints |
+| `tests/api_checks.py` | Automated endpoint, validation, guardrail and prediction-parity tests |
+| `requirements.txt` | API-related dependency pins added to the existing requirements |
+| `docs/verification_log.md` | Permanent record of API verification results |
+
+**Reproducibility command:**
+
+Run the following from the repository root:
+
+```powershell
+python -m tests.api_checks
+```
+
+The verification script completed successfully and printed:
+
+`ALL PART E TASK 1 API CHECKS PASSED`
+
+### Part E Progress
+
+- Task 1: Completed and verified; Git commit pending.
+- Task 2: Pending.
+- Task 3: Pending.
+- Task 4: Pending.
+- Task 5: Pending.
+- Task 6: Pending.
+- Task 7: Pending.
+
+## 15. Academic Purpose
 
 This project is developed as an academic AI/ML capstone to demonstrate data preprocessing, statistical analysis, machine learning, information retrieval, API development, model monitoring and responsible AI practices.
