@@ -1,0 +1,26 @@
+# Git history
+.git/
+
+# Python environments and caches
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Secrets and local configuration
+.env
+.env.*
+
+# Generated runtime data
+logs/
+chroma_store/
+
+# Local editor and OS files
+.vscode/
+.ipynb_checkpoints/
+.DS_Store
+Thumbs.db

@@ -1283,15 +1283,95 @@ The verification script completed successfully and printed:
 
 `ALL PART E TASK 1 API CHECKS PASSED`
 
+### Task 2: Reproducible Packaging and Deployment Configuration
+
+**Status: Packaging configuration implemented; dependency checks passed. Docker execution unavailable in the development environment.**
+
+#### 14.8.1 Dependency Management
+
+- Expanded `requirements.txt` to include all 18 directly used third-party packages.
+- Pinned package versions to the verified development environment.
+- Configured CPU-only PyTorch using the official PyTorch CPU package index.
+- Included dependencies for data processing, machine learning, API serving and retrieval.
+
+**Dependency verification:**
+
+| Command | Result |
+|---|---|
+| `python -m pip install --dry-run -r requirements.txt` | Passed; requirements resolved |
+| `python -m pip check` | No broken requirements found |
+
+#### 14.8.2 Git and Docker Exclusions
+
+- Verified `.gitignore` excludes virtual environments, Python caches, secrets, generated Chroma storage and runtime prediction logs.
+- Configured `.dockerignore` to exclude Git history, virtual environments, caches, secrets, logs and generated Chroma storage.
+- Preserved required application code, data, saved prediction models, prompts and guardrails in the Docker build context.
+
+#### 14.8.3 Dockerfile
+
+Created a Dockerfile using `python:3.12-slim`.
+
+Configuration includes:
+- Working directory: `/app`.
+- Python runtime environment variables.
+- Dependency installation before application-file copying for improved layer caching.
+- Exposed application port: `8000`.
+- Uvicorn startup command binding to `0.0.0.0:8000`.
+
+Docker image building and container execution could not be performed because Docker CLI was unavailable in the development environment.
+
+#### 14.8.4 Optional Support Retrieval
+
+Updated `app/main.py` so that unavailable support retrieval resources do not prevent the prediction API from starting.
+
+- ETA and cancellation pipelines remain mandatory.
+- Support retrieval initialization is optional.
+- Input and content-policy guardrails remain active.
+- If retrieval resources are unavailable, `/support/ask` returns the standard refusal response with `refused=true` and an empty source list.
+- Normal local retrieval initialization and existing API regression checks passed.
+
+The deliberately missing-index startup scenario has not yet been independently tested.
+
+#### 14.8.5 Implementation Files
+
+| File | Purpose |
+|---|---|
+| `requirements.txt` | Pinned project dependencies |
+| `.gitignore` | Excludes generated and sensitive local files |
+| `.dockerignore` | Controls Docker build context |
+| `Dockerfile` | Defines container image configuration |
+| `app/main.py` | Optional support retrieval startup and fallback |
+| `docs/verification_log.md` | Records packaging and dependency verification |
+
+**Reproducibility commands:**
+
+Run from the repository root:
+
+```powershell
+python -m pip install --dry-run -r requirements.txt
+python -m pip check
+python -m py_compile app/main.py
+python -m tests.api_checks
+```
+
+Docker commands were not executed because Docker was unavailable.
+
+**Verification evidence:** Dependency resolution, dependency consistency and existing API regression checks passed. Docker image build and container health checks remain unverified.
+
+
+
 ### Part E Progress
 
-- Task 1: Completed and verified; Git commit pending.
-- Task 2: Pending.
+- Task 1: Completed, verified, committed and pushed.
+- Task 2: Packaging configuration implemented; dependency checks and API regression checks passed. Docker execution unavailable.
 - Task 3: Pending.
 - Task 4: Pending.
 - Task 5: Pending.
 - Task 6: Pending.
 - Task 7: Pending.
+
+**Current Progress:** Parts A, B (Stages 1–3), C and D (Tasks 1–6) are completed, committed and pushed. Part E Tasks 1 and 2 have been implemented and verified to the extent possible in the available environment. Part E Tasks 3–7 remain.
+
 
 ## 15. Academic Purpose
 

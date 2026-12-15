@@ -112,78 +112,93 @@ async def lifespan(app: FastAPI):
         threshold_data["threshold"]
     )
 
-    # Load source policies and the RAG prompt.
-    (
-        policies,
-        golden,
-        oos,
-        prompt_template,
-        policy_text_by_id,
-    ) = load_data()
 
-    # Load embedding model.
-    app.state.embedding_model = SentenceTransformer(
-        EMBEDDING_MODEL,
-        device="cpu",
-    )
+    # Support retrieval is optional so the prediction API can start
+    # even when the Chroma index or language models are unavailable.
+    app.state.support_available = False
 
-    # Load cross-encoder.
-    app.state.cross_encoder = CrossEncoder(
-        CROSS_ENCODER_MODEL,
-        device="cpu",
-    )
+    try:
+        # Load source policies and the RAG prompt.
+        (
+            policies,
+            golden,
+            oos,
+            prompt_template,
+            policy_text_by_id,
+        ) = load_data()
 
-    # Connect to the existing persistent Chroma collection.
-    app.state.chroma_client = chromadb.PersistentClient(
-        path=str(CHROMA_DIR)
-    )
-
-    app.state.collection = app.state.chroma_client.get_collection(
-        COLLECTION_NAME
-    )
-
-    if app.state.collection.count() != 18:
-        raise RuntimeError(
-            "Expected 18 documents in the support collection."
+        # Load embedding model.
+        app.state.embedding_model = SentenceTransformer(
+            EMBEDDING_MODEL,
+            device="cpu",
         )
 
-    # Rebuild the BM25 index from stored documents.
-    stored = app.state.collection.get(
-        include=["documents", "metadatas"]
-    )
-
-    policy_ids = [
-        metadata["doc_id"]
-        for metadata in stored["metadatas"]
-    ]
-
-    indexed_documents = stored["documents"]
-
-    indexed_text_by_id = {
-        metadata["doc_id"]: document
-        for metadata, document in zip(
-            stored["metadatas"],
-            indexed_documents,
-        )
-    }
-
-    if len(policy_ids) != 18 or len(indexed_text_by_id) != 18:
-        raise RuntimeError(
-            "Support retrieval index validation failed."
+        # Load cross-encoder.
+        app.state.cross_encoder = CrossEncoder(
+            CROSS_ENCODER_MODEL,
+            device="cpu",
         )
 
-    app.state.policy_ids = policy_ids
-    app.state.indexed_text_by_id = indexed_text_by_id
-    app.state.policy_text_by_id = policy_text_by_id
-    app.state.prompt_template = prompt_template
+        # Connect to the existing persistent Chroma collection.
+        app.state.chroma_client = chromadb.PersistentClient(
+            path=str(CHROMA_DIR)
+        )
 
-    app.state.bm25 = BM25Okapi([
-        tokenize(document)
-        for document in indexed_documents
-    ])
+        app.state.collection = app.state.chroma_client.get_collection(
+            COLLECTION_NAME
+        )
+
+        if app.state.collection.count() != 18:
+            raise RuntimeError(
+                "Expected 18 documents in the support collection."
+            )
+
+        # Rebuild the BM25 index from stored documents.
+        stored = app.state.collection.get(
+            include=["documents", "metadatas"]
+        )
+
+        policy_ids = [
+            metadata["doc_id"]
+            for metadata in stored["metadatas"]
+        ]
+
+        indexed_documents = stored["documents"]
+
+        indexed_text_by_id = {
+            metadata["doc_id"]: document
+            for metadata, document in zip(
+                stored["metadatas"],
+                indexed_documents,
+            )
+        }
+
+        if len(policy_ids) != 18 or len(indexed_text_by_id) != 18:
+            raise RuntimeError(
+                "Support retrieval index validation failed."
+            )
+
+        app.state.policy_ids = policy_ids
+        app.state.indexed_text_by_id = indexed_text_by_id
+        app.state.policy_text_by_id = policy_text_by_id
+        app.state.prompt_template = prompt_template
+
+        app.state.bm25 = BM25Okapi([
+            tokenize(document)
+            for document in indexed_documents
+        ])
+
+        app.state.support_available = True
+        print("Support retrieval components loaded successfully.")
+
+    except Exception:
+        app.state.support_available = False
+        print(
+            "WARNING: Support retrieval is unavailable. "
+            "Prediction endpoints will remain available."
+        )
 
     print("API startup completed successfully.")
-
     yield
 
     print("API application shutting down.")
@@ -378,6 +393,25 @@ def support_ask(request: SupportRequest):
                 "content_policy": content_decision,
                 "retrieval_guard": {
                     "action": "NOT_RUN",
+                },
+                "output_guard": "APPLIED",
+            },
+        }
+
+    # Retrieval fallback when support resources are unavailable.
+    if not app.state.support_available:
+
+        guarded_answer = apply_output_guard(REFUSAL_TEXT)
+
+        return {
+            "answer": guarded_answer,
+            "refused": True,
+            "sources": [],
+            "guardrail_decisions": {
+                "input_guard": input_decision,
+                "content_policy": content_decision,
+                "retrieval_guard": {
+                    "action": "UNAVAILABLE",
                 },
                 "output_guard": "APPLIED",
             },

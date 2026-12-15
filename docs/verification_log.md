@@ -67,3 +67,108 @@ Observed result:
 All automated Part E Task 1 API verification checks passed, including endpoint availability, valid and invalid requests, offline/API prediction parity, and prompt-injection refusal.
 
 The support-answer relevance limitation was identified and recorded separately; it is not treated as a successful semantic-answer test.
+
+
+---
+
+# Part E - Task 2: Packaging and Dependency Verification
+
+## 1. Dependency pinning
+
+The project dependencies were pinned in `requirements.txt` using the package versions from the verified development environment.
+
+The requirements include:
+- Core data processing: NumPy, pandas and SciPy.
+- Machine learning: scikit-learn, imbalanced-learn, XGBoost, SHAP and joblib.
+- CPU-only PyTorch.
+- API dependencies: FastAPI, Uvicorn, Pydantic and HTTPX.
+- Retrieval dependencies: ChromaDB, Sentence Transformers, Transformers, rank-bm25 and langchain-text-splitters.
+
+## 2. Dependency verification
+
+Command:
+
+`python -m pip install --dry-run -r requirements.txt`
+
+Result:
+- All directly pinned requirements were recognised at their specified versions.
+- Dependency resolution completed without reported conflicts.
+- No packages were installed or modified by the dry run.
+
+Command:
+
+`python -m pip check`
+
+Result:
+
+`No broken requirements found.`
+
+## 3. Runtime and build exclusions
+
+The `.gitignore` excludes:
+- Python cache files.
+- Virtual environments.
+- Environment files and secrets.
+- Runtime prediction logs.
+- The generated Chroma database directory.
+
+The `.dockerignore` excludes:
+- Git history.
+- Virtual environments and Python caches.
+- Environment files.
+- Runtime logs and generated Chroma index.
+- Local IDE and operating-system files.
+
+Required project data, saved prediction models, prompts, application code and guardrails remain part of the Docker build context.
+
+## 4. Docker configuration
+
+A Dockerfile was created using the Python 3.12 slim base image.
+
+It:
+- Sets `/app` as the working directory.
+- Configures Python runtime environment variables.
+- Installs pinned requirements before copying application files.
+- Exposes port 8000.
+- Starts the FastAPI application using Uvicorn on `0.0.0.0:8000`.
+
+Docker image build and container execution were not performed because the Docker CLI was unavailable in the development environment.
+
+## 5. Optional support retrieval
+
+The API startup process was updated so that support retrieval resources are optional.
+
+- ETA and cancellation prediction pipelines remain mandatory startup components.
+- Support retrieval initialization is attempted separately.
+- If retrieval initialization fails, the prediction API can still start.
+- The support endpoint retains its input and content-policy guardrails.
+- When retrieval is unavailable, the support endpoint returns the standard refusal response, with `refused=true` and an empty source list.
+
+The normal local retrieval path was verified through the existing API regression tests. Startup with a deliberately missing Chroma index has not yet been independently tested.
+
+## 6. Regression verification
+
+Command:
+
+`python -m tests.api_checks`
+
+Result:
+- API startup and shutdown: PASS.
+- GET endpoints: PASS.
+- ETA and cancellation prediction requests: PASS.
+- Offline/API prediction parity: PASS.
+- Invalid request validation: PASS.
+- Prompt-injection refusal: PASS.
+- Legitimate support response structure: PASS.
+
+Maximum ETA prediction difference: 0.0
+
+Maximum cancellation probability difference: 0.0
+
+The previously identified support-answer relevance limitation remains documented in Part E Task 1.
+
+## 7. Task 2 verification status
+
+Dependency resolution and consistency checks passed. Docker configuration was created but could not be executed because Docker was unavailable.
+
+The Docker build and container health check therefore remain unverified.
