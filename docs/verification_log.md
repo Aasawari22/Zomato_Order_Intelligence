@@ -132,7 +132,7 @@ It:
 - Exposes port 8000.
 - Starts the FastAPI application using Uvicorn on `0.0.0.0:8000`.
 
-Docker image build and container execution were not performed because the Docker CLI was unavailable in the development environment.
+Docker CLI was available, but the Docker image build could not be completed because the Docker Engine/containerd encountered a runtime failure during the build. Docker image build and container execution therefore remain unverified.
 
 ## 5. Optional support retrieval
 
@@ -169,6 +169,75 @@ The previously identified support-answer relevance limitation remains documented
 
 ## 7. Task 2 verification status
 
-Dependency resolution and consistency checks passed. Docker configuration was created but could not be executed because Docker was unavailable.
+Dependency resolution and consistency checks passed. The Dockerfile and `.dockerignore` configuration were created.
 
-The Docker build and container health check therefore remain unverified.
+Docker CLI was available, but the Docker image build could not be completed because Docker Engine/containerd encountered a runtime failure during the build. Docker image creation, container execution, and container health checks therefore remain unverified..
+
+## 8. Part E — Task 3: Automated Release Gates
+
+### Implementation
+
+Implemented three automated release gates in `mlops/pipeline_gates.py`:
+
+- **Data gate:** Checks the expected 17-column schema and column order, binary cancellation target, minimum minority-class share, constant features, and finite transformed values after pipeline imputation.
+- **Model gate:** Checks that ETA test RMSE is at least 30% below the baseline, cancellation PR-AUC is at least twice the positive-class rate, and predicted probabilities are finite and within [0, 1].
+- **Output gate:** Checks that ETA predictions are positive and cancellation predictions contain only binary labels (0 and 1).
+
+The script returns exit code 0 when all gates pass and a non-zero exit code when any gate fails.
+
+### Passing verification
+
+Command:
+
+`python -m mlops.pipeline_gates`
+
+Result: **PASS**
+
+- Expected column count: 17.
+- Expected column names and order: PASS.
+- Binary cancellation target: PASS.
+- Minority-class share: 6.5426% (minimum required: 5%).
+- No constant features: PASS.
+- ETA transformed training data: 9,568 rows × 29 features; no missing or non-finite values.
+- Cancellation transformed training data: 9,568 rows × 29 features; no missing or non-finite values.
+- ETA baseline RMSE: 14.7496.
+- ETA model RMSE: 6.1163.
+- ETA RMSE reduction: 58.53% (minimum required: 30%).
+- Cancellation PR-AUC: 0.2464.
+- Cancellation positive-class rate: 0.0656.
+- Required PR-AUC: 0.1313.
+- Cancellation probabilities: finite and within [0, 1].
+- ETA predictions: all positive.
+- Cancellation labels: only 0 and 1.
+
+Final release verdict: **PASS**.
+
+### Deliberately failing verification
+
+A temporary copy of the training dataset was created at `data/train_gate_failure.csv`. The `items` column was changed to the constant value 1 for every row.
+
+Command:
+
+`python -m mlops.pipeline_gates --train-path data/train_gate_failure.csv`
+
+Result: **FAIL**, as expected.
+
+Failure reason:
+
+`[FAIL] No constant feature: Constant columns: ['items']`
+
+The data gate returned FAIL. The model and output gates continued to execute and passed. The final release verdict was FAIL.
+
+Exit code:
+
+`1`
+
+This confirms that the release-gate script returns a non-zero exit code when a gate fails. The temporary corrupted dataset was deleted after verification and is not retained in the project.
+
+### Minority-class threshold rationale
+
+The 5% minority-class threshold is configurable because cancellation is a naturally rare event, and a fixed threshold should allow realistic class imbalance while still detecting datasets with insufficient minority-class representation.
+
+### Task 3 status
+
+All three release gates passed on the original training and test datasets, and the deliberately corrupted dataset correctly triggered a failure. Both passing and failing execution paths were verified.

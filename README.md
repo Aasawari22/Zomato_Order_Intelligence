@@ -1363,14 +1363,15 @@ Docker commands were not executed because Docker was unavailable.
 ### Part E Progress
 
 - Task 1: Completed, verified, committed and pushed.
-- Task 2: Packaging configuration implemented; dependency checks and API regression checks passed. Docker execution unavailable.
-- Task 3: Pending.
+- Task 2: Packaging configuration implemented; dependency checks and API regression checks passed. Docker execution remains unverified because of a Docker Engine/containerd runtime failure.
+- Task 3: Completed and verified. All three release gates passed on the original datasets. A deliberately corrupted dataset correctly triggered a failed release verdict and exit code 1.
 - Task 4: Pending.
 - Task 5: Pending.
 - Task 6: Pending.
 - Task 7: Pending.
 
-**Current Progress:** Parts A, B (Stages 1–3), C and D (Tasks 1–6) are completed, committed and pushed. Part E Tasks 1 and 2 have been implemented and verified to the extent possible in the available environment. Part E Tasks 3–7 remain.
+**Current Progress:** Parts A, B (Stages 1-3), C and D (Tasks 1-6) are completed, committed and pushed. Part E Tasks 1-3 have been implemented and verified to the extent possible in the available environment. Part E Tasks 4-7 remain..
+
 
 
 ## 15. Academic Purpose
