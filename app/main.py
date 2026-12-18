@@ -1,5 +1,6 @@
 
 import json
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
@@ -17,7 +18,7 @@ from rank_bm25 import BM25Okapi
 from guardrails.input_guard import check_input
 from guardrails.content_policy import apply_content_policy
 from guardrails.output_guard import apply_output_guard
-
+from mlops.monitoring import monitor
 from scripts.partD_task4_rag import (
     CHROMA_DIR,
     COLLECTION_NAME,
@@ -291,49 +292,115 @@ def info():
         "features": MODEL_INPUT_COLUMNS,
     }
 
+# =========================================================
+# MONITORING: GET /metrics
+# =========================================================
+
+@app.get("/metrics")
+def metrics():
+    """Return current prediction monitoring metrics."""
+
+    return monitor.snapshot()
+
 
 # =========================================================
 # 9. POST /predict/eta
 # =========================================================
 
+
 @app.post("/predict/eta")
 def predict_eta(request: OrderRequest):
 
-    check_models_loaded()
+    started = time.perf_counter()
+    prediction = None
+    error = False
 
-    input_df = make_order_dataframe(request)
+    try:
+        check_models_loaded()
 
-    prediction = app.state.eta_pipeline.predict(input_df)[0]
+        input_df = make_order_dataframe(request)
 
-    return {
-        "eta_minutes": float(prediction),
-        "model_version": ETA_MODEL_VERSION,
-    }
+        prediction = float(
+            app.state.eta_pipeline.predict(input_df)[0]
+        )
+
+        return {
+            "eta_minutes": prediction,
+            "model_version": ETA_MODEL_VERSION,
+        }
+
+    except Exception:
+        error = True
+        raise
+
+    finally:
+        latency_ms = (
+            time.perf_counter() - started
+        ) * 1000
+
+        monitor.record(
+            endpoint="/predict/eta",
+            model_version=ETA_MODEL_VERSION,
+            prediction=prediction,
+            confidence=None,
+            latency_ms=latency_ms,
+            error=error,
+        )
+
 
 
 # =========================================================
 # 10. POST /predict/cancel-risk
 # =========================================================
 
+
 @app.post("/predict/cancel-risk")
 def predict_cancel_risk(request: OrderRequest):
 
-    check_models_loaded()
+    started = time.perf_counter()
+    probability = None
+    flag = None
+    error = False
 
-    input_df = make_order_dataframe(request)
+    try:
+        check_models_loaded()
 
-    probability = app.state.cancel_pipeline.predict_proba(
-        input_df
-    )[0, 1]
+        input_df = make_order_dataframe(request)
 
-    threshold = app.state.cancel_threshold
+        probability = float(
+            app.state.cancel_pipeline.predict_proba(
+                input_df
+            )[0, 1]
+        )
 
-    return {
-        "cancel_probability": float(probability),
-        "flag": bool(probability >= threshold),
-        "threshold": threshold,
-        "model_version": CANCEL_MODEL_VERSION,
-    }
+        threshold = app.state.cancel_threshold
+        flag = bool(probability >= threshold)
+
+        return {
+            "cancel_probability": probability,
+            "flag": flag,
+            "threshold": threshold,
+            "model_version": CANCEL_MODEL_VERSION,
+        }
+
+    except Exception:
+        error = True
+        raise
+
+    finally:
+        latency_ms = (
+            time.perf_counter() - started
+        ) * 1000
+
+        monitor.record(
+            endpoint="/predict/cancel-risk",
+            model_version=CANCEL_MODEL_VERSION,
+            prediction=flag,
+            confidence=probability,
+            latency_ms=latency_ms,
+            error=error,
+            cancel_flag=flag,
+        )
 
 
 # =========================================================

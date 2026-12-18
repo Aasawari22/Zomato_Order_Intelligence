@@ -241,3 +241,94 @@ The 5% minority-class threshold is configurable because cancellation is a natura
 ### Task 3 status
 
 All three release gates passed on the original training and test datasets, and the deliberately corrupted dataset correctly triggered a failure. Both passing and failing execution paths were verified.
+## Part E — Task 4: Structured Logging and Monitoring
+
+### Implementation
+
+Implemented structured prediction logging and in-process monitoring.
+
+Files:
+- `mlops/monitoring.py` — prediction monitor, JSONL logging, counters, cancellation-risk gauge and latency percentiles.
+- `app/main.py` — integrated monitoring into ETA and cancellation-risk endpoints and added `GET /metrics`.
+- `tests/partE_task4_monitoring.py` — automated 200-request monitoring verification.
+- `src/features.py` — converts distance_km to numeric values before feature binning, allowing missing API values to be handled by the existing pipeline imputation.
+
+Each prediction log entry contains:
+- UTC timestamp
+- Model version
+- Endpoint
+- Prediction
+- Confidence
+- Latency in milliseconds
+
+Raw request bodies, customer identifiers and personal data are not written to prediction logs. ETA confidence is null because the ETA endpoint returns a point prediction; cancellation confidence contains the predicted cancellation probability.
+
+### 200-request verification
+
+Command:
+
+    python -m tests.partE_task4_monitoring
+
+Results:
+
+| Check | Result |
+|---|---:|
+| ETA successful requests | 100 |
+| Cancellation successful requests | 100 |
+| Total successful requests | 200 |
+| Failed requests | 0 |
+| Total monitoring predictions | 200 |
+| Total monitoring errors | 0 |
+| Cancellation flag share (latest 100) | 0.24 |
+| Cancellation predictions in gauge | 100 |
+
+### Latency distribution
+
+| Percentile | Latency |
+|---|---:|
+| P50 | 14.5963 ms |
+| P95 | 18.4170 ms |
+| P99 | 46.5157 ms |
+
+P50 represents the median request latency. P95 shows the latency below which 95% of requests completed. P99 is particularly important because it exposes slow requests affecting the worst-performing 1% of traffic. An average can hide these occasional delays, while P99 helps identify tail-latency problems that may affect user experience during slower requests or higher load.
+
+### Sample structured prediction logs
+
+The following 20 records were taken from the generated `logs/predictions.jsonl` file:
+```json
+{"timestamp": "2026-12-18T07:18:05.336220+00:00", "model_version": "eta-v1.0.0", "endpoint": "/predict/eta", "prediction": 67.03422482501792, "confidence": null, "latency_ms": 14.4827}
+{"timestamp": "2026-12-18T07:18:05.351844+00:00", "model_version": "cancel-logistic-v1.0.0", "endpoint": "/predict/cancel-risk", "prediction": true, "confidence": 0.16793715287716882, "latency_ms": 15.4509}
+{"timestamp": "2026-12-18T07:18:05.367508+00:00", "model_version": "eta-v1.0.0", "endpoint": "/predict/eta", "prediction": 56.73953367970559, "confidence": null, "latency_ms": 14.8481}
+{"timestamp": "2026-12-18T07:18:05.383095+00:00", "model_version": "cancel-logistic-v1.0.0", "endpoint": "/predict/cancel-risk", "prediction": false, "confidence": 0.0122022793782516, "latency_ms": 14.8905}
+{"timestamp": "2026-12-18T07:18:05.398717+00:00", "model_version": "eta-v1.0.0", "endpoint": "/predict/eta", "prediction": 90.2109141988387, "confidence": null, "latency_ms": 14.3229}
+{"timestamp": "2026-12-18T07:18:05.414343+00:00", "model_version": "cancel-logistic-v1.0.0", "endpoint": "/predict/cancel-risk", "prediction": true, "confidence": 0.2583596612865158, "latency_ms": 14.4617}
+{"timestamp": "2026-12-18T07:18:05.430001+00:00", "model_version": "eta-v1.0.0", "endpoint": "/predict/eta", "prediction": 61.7484502696253, "confidence": null, "latency_ms": 14.139}
+{"timestamp": "2026-12-18T07:18:05.445629+00:00", "model_version": "cancel-logistic-v1.0.0", "endpoint": "/predict/cancel-risk", "prediction": false, "confidence": 0.017150396561630397, "latency_ms": 14.2214}
+{"timestamp": "2026-12-18T07:18:05.476881+00:00", "model_version": "eta-v1.0.0", "endpoint": "/predict/eta", "prediction": 68.48225276430051, "confidence": null, "latency_ms": 22.9215}
+{"timestamp": "2026-12-18T07:18:05.492470+00:00", "model_version": "cancel-logistic-v1.0.0", "endpoint": "/predict/cancel-risk", "prediction": false, "confidence": 0.057110150239017214, "latency_ms": 14.8351}
+{"timestamp": "2026-12-18T07:18:05.508130+00:00", "model_version": "eta-v1.0.0", "endpoint": "/predict/eta", "prediction": 66.52117201522267, "confidence": null, "latency_ms": 14.4557}
+{"timestamp": "2026-12-18T07:18:05.523753+00:00", "model_version": "cancel-logistic-v1.0.0", "endpoint": "/predict/cancel-risk", "prediction": true, "confidence": 0.1009953882370938, "latency_ms": 14.2012}
+{"timestamp": "2026-12-18T07:18:05.539377+00:00", "model_version": "eta-v1.0.0", "endpoint": "/predict/eta", "prediction": 57.74470920817775, "confidence": null, "latency_ms": 14.8843}
+{"timestamp": "2026-12-18T07:18:05.555004+00:00", "model_version": "cancel-logistic-v1.0.0", "endpoint": "/predict/cancel-risk", "prediction": true, "confidence": 0.17187676712164698, "latency_ms": 14.7817}
+{"timestamp": "2026-12-18T07:18:05.586222+00:00", "model_version": "eta-v1.0.0", "endpoint": "/predict/eta", "prediction": 62.355922825264855, "confidence": null, "latency_ms": 14.0652}
+{"timestamp": "2026-12-18T07:18:05.601880+00:00", "model_version": "cancel-logistic-v1.0.0", "endpoint": "/predict/cancel-risk", "prediction": false, "confidence": 0.03506080548765499, "latency_ms": 14.8692}
+{"timestamp": "2026-12-18T07:18:05.617509+00:00", "model_version": "eta-v1.0.0", "endpoint": "/predict/eta", "prediction": 65.17218729583156, "confidence": null, "latency_ms": 14.8191}
+{"timestamp": "2026-12-18T07:18:05.633091+00:00", "model_version": "cancel-logistic-v1.0.0", "endpoint": "/predict/cancel-risk", "prediction": true, "confidence": 0.3822171928265158, "latency_ms": 14.5486}
+{"timestamp": "2026-12-18T07:18:05.648754+00:00", "model_version": "eta-v1.0.0", "endpoint": "/predict/eta", "prediction": 57.78267503875336, "confidence": null, "latency_ms": 14.3298}
+{"timestamp": "2026-12-18T07:18:05.664381+00:00", "model_version": "cancel-logistic-v1.0.0", "endpoint": "/predict/cancel-risk", "prediction": true, "confidence": 0.10530608983044946, "latency_ms": 14.9207}
+```
+The generated log file is ignored by Git and is not committed. The 20 representative records above are included here as verification evidence.
+
+### Regression verification
+
+Command:
+
+    python -m tests.api_checks
+
+Result: ALL PART E TASK 1 API CHECKS PASSED.
+
+ETA and cancellation offline/API prediction differences were both 0.0. Invalid request validation, prompt-injection refusal and support response structure checks also passed.
+
+Note: The support retrieval relevance limitation observed during Task 1 remains documented separately; passing the response-structure check does not establish answer relevance.
+
+**Status: Part E Task 4 implementation and verification completed.**

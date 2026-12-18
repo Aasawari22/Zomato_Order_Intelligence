@@ -78,7 +78,12 @@ def build_features(df, freq_counts):
         .fillna(0)
         .astype(float)
     )
-
+        # Ensure distance remains numeric.
+    # Missing API values are converted to NaN for pipeline imputation.
+    data["distance_km"] = pd.to_numeric(
+        data["distance_km"],
+        errors="coerce"
+    )
     # 6. Rain indicator and distance-rain interaction.
     weather = (
         data["weather"]
