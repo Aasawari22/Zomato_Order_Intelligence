@@ -1309,6 +1309,16 @@ The verification script completed successfully and printed:
 
 #### 14.8.3 Dockerfile
 
+**Run the API locally without Docker:**
+
+From the repository root, with the virtual environment activated:
+
+```powershell
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+The API is available at `http://127.0.0.1:8000`. Interactive API documentation is available at `http://127.0.0.1:8000/docs`.
+
 Created a Dockerfile using `python:3.12-slim`.
 
 Configuration includes:
@@ -1345,7 +1355,13 @@ The deliberately missing-index startup scenario has not been independently teste
 
 **Reproducibility commands:**
 
-Run from the repository root:
+Run from the repository root with the project virtual environment activated. Set the Python module search path:
+
+```powershell
+$env:PYTHONPATH = "."
+```
+
+Then run the following commands in order:
 
 ```powershell
 python -m pip install --dry-run -r requirements.txt
@@ -1353,6 +1369,7 @@ python -m pip check
 python -m py_compile app/main.py
 python -m tests.api_checks
 ```
+
 
 Dependency resolution, dependency consistency, Python compilation and API regression checks passed. Docker image build and container health checks remain unverified.
 
@@ -1555,8 +1572,7 @@ The README provides project methodology, repository structure, execution instruc
 - Task 6: Completed; fairness, privacy, model cards, decision records and human oversight documented.
 - Task 7: Completed; Git history and repository documentation audited.
 
-**Current Progress:** Parts A, B (Stages 1–3), C, D (Tasks 1–6) and E (Tasks 1–7) have been implemented and committed to the `main` branch. Docker image build and container execution remain the documented environment limitation.
-
+**Current Progress:** Parts A, B (Stages 1–3), C, D (Tasks 1–6) and E (Tasks 1–7) have been implemented, verified to the extent possible in the development environment, and committed to the `main` branch. Docker image building and container execution remain unverified because of Docker Engine/containerd failure and insufficient system-drive space.
 
 
 ## 15. Academic Purpose
