@@ -1174,7 +1174,7 @@ Eight answers were manually graded by the user on the accuracy scale from 1 to 5
 - Combined README documentation for Tasks 5 and 6: Completed.
 - Combined Task 5 and Task 6 Git commit: Completed.
 
-**Current Progress:** Parts A, B (Stages 1–3), C and D (Tasks 1–6) are completed, committed and pushed. Part E Task 1 is implemented and its API verification checks have passed. Part E Tasks 2–7 remain to be completed.
+**Current Progress:** Parts A, B (Stages 1–3), C, D (Tasks 1–6) and E (Tasks 1–7) have been implemented, verified to the extent possible in the development environment, and committed to the `main` branch. Docker image building and container execution remain unverified because of Docker Engine/containerd failure and insufficient system-drive space.
 
 ## 14. Part E — Serving, MLOps, Monitoring and Responsible AI
 
@@ -1285,13 +1285,13 @@ The verification script completed successfully and printed:
 
 ### Task 2: Reproducible Packaging and Deployment Configuration
 
-**Status: Packaging configuration implemented; dependency checks passed. Docker execution unavailable in the development environment.**
+**Status: Packaging configuration implemented; dependency checks passed. Docker image build and container execution remain unverified.**
 
 #### 14.8.1 Dependency Management
 
-- Expanded `requirements.txt` to include all 18 directly used third-party packages.
+- Expanded `requirements.txt` to include the project's directly used third-party packages.
 - Pinned package versions to the verified development environment.
-- Configured CPU-only PyTorch using the official PyTorch CPU package index.
+- Configured CPU-only PyTorch using the PyTorch CPU package index.
 - Included dependencies for data processing, machine learning, API serving and retrieval.
 
 **Dependency verification:**
@@ -1303,9 +1303,9 @@ The verification script completed successfully and printed:
 
 #### 14.8.2 Git and Docker Exclusions
 
-- Verified `.gitignore` excludes virtual environments, Python caches, secrets, generated Chroma storage and runtime prediction logs.
-- Configured `.dockerignore` to exclude Git history, virtual environments, caches, secrets, logs and generated Chroma storage.
-- Preserved required application code, data, saved prediction models, prompts and guardrails in the Docker build context.
+- `.gitignore` excludes virtual environments, Python caches, secrets, generated Chroma storage and runtime prediction logs.
+- `.dockerignore` excludes Git history, virtual environments, caches, secrets, logs and generated Chroma storage.
+- Required application code, data, saved prediction models, prompts and guardrails are retained in the Docker build context.
 
 #### 14.8.3 Dockerfile
 
@@ -1314,15 +1314,15 @@ Created a Dockerfile using `python:3.12-slim`.
 Configuration includes:
 - Working directory: `/app`.
 - Python runtime environment variables.
-- Dependency installation before application-file copying for improved layer caching.
+- Dependency installation before application-file copying.
 - Exposed application port: `8000`.
 - Uvicorn startup command binding to `0.0.0.0:8000`.
 
-Docker image building and container execution could not be performed because Docker CLI was unavailable in the development environment.
+**Docker verification limitation:** Docker CLI was installed and available in the development environment. However, Docker image building and container execution could not be verified because Docker Engine/containerd failed during the build. The development system also had insufficient free space on its system drive. The Dockerfile and `.dockerignore` are included in the repository for evaluation. The API was verified locally using FastAPI TestClient.
 
 #### 14.8.4 Optional Support Retrieval
 
-Updated `app/main.py` so that unavailable support retrieval resources do not prevent the prediction API from starting.
+Updated `app/main.py` so unavailable support retrieval resources do not prevent the prediction API from starting.
 
 - ETA and cancellation pipelines remain mandatory.
 - Support retrieval initialization is optional.
@@ -1330,7 +1330,7 @@ Updated `app/main.py` so that unavailable support retrieval resources do not pre
 - If retrieval resources are unavailable, `/support/ask` returns the standard refusal response with `refused=true` and an empty source list.
 - Normal local retrieval initialization and existing API regression checks passed.
 
-The deliberately missing-index startup scenario has not yet been independently tested.
+The deliberately missing-index startup scenario has not been independently tested.
 
 #### 14.8.5 Implementation Files
 
@@ -1340,8 +1340,8 @@ The deliberately missing-index startup scenario has not yet been independently t
 | `.gitignore` | Excludes generated and sensitive local files |
 | `.dockerignore` | Controls Docker build context |
 | `Dockerfile` | Defines container image configuration |
-| `app/main.py` | Optional support retrieval startup and fallback |
-| `docs/verification_log.md` | Records packaging and dependency verification |
+| `app/main.py` | API endpoints and optional support retrieval startup |
+| `docs/verification_log.md` | Records packaging and verification evidence |
 
 **Reproducibility commands:**
 
@@ -1354,23 +1354,208 @@ python -m py_compile app/main.py
 python -m tests.api_checks
 ```
 
-Docker commands were not executed because Docker was unavailable.
+Dependency resolution, dependency consistency, Python compilation and API regression checks passed. Docker image build and container health checks remain unverified.
 
-**Verification evidence:** Dependency resolution, dependency consistency and existing API regression checks passed. Docker image build and container health checks remain unverified.
+### Task 3: Automated Pipeline and Release Gates
 
+**Status: Completed, verified, committed and pushed.**
 
+Implemented `mlops/pipeline_gates.py` with three categories of release checks:
+
+1. Data quality gates.
+2. Model performance gates.
+3. Prediction output gates.
+
+The checks validate the expected dataset schema, binary cancellation target, minimum minority-class share, absence of constant features, transformed feature quality, ETA performance, cancellation PR-AUC and prediction validity.
+
+**Verification results:**
+
+- Original dataset: all three release gates passed.
+- ETA model RMSE: 6.1163 minutes.
+- ETA baseline RMSE: 14.7496 minutes.
+- ETA RMSE reduction: 58.53%.
+- Cancellation PR-AUC: 0.2464.
+- Deliberately corrupted dataset: constant-feature check failed as expected.
+- Failed release verdict returned a non-zero exit code (1).
+
+**Reproducibility commands:**
+
+```powershell
+python -m mlops.pipeline_gates
+```
+
+**Result:** Original data passed the release checks. The deliberately corrupted dataset correctly triggered a failed release verdict.
+
+### Task 4: Prediction Monitoring and Structured Logging
+
+**Status: Completed, verified, committed and pushed.**
+
+Implemented structured prediction logging and API monitoring.
+
+- Each prediction request writes a JSON line to `logs/predictions.jsonl`.
+- Records include timestamp, model version, endpoint, prediction, confidence and latency.
+- Raw request bodies and customer identifiers are not stored.
+- Added a monitoring endpoint at `/metrics`.
+- Implemented prediction counts, error counts, cancellation flag share and latency percentiles.
+- Cancellation flag share uses the latest 100 cancellation-risk predictions.
+
+**Verification results:**
+
+| Metric | Result |
+|---|---:|
+| Total successful requests | 200 |
+| Failed requests | 0 |
+| Total predictions | 200 |
+| Total errors | 0 |
+| Cancellation flag share | 0.24 |
+| P50 latency | 14.45 ms |
+| P95 latency | 16.53 ms |
+| P99 latency | 55.94 ms |
+
+P99 latency is monitored because it captures the slower tail of request processing and helps identify occasional delays that average latency can conceal.
+
+**Reproducibility command:**
+
+```powershell
+python -m tests.partE_task4_monitoring
+```
+
+**Result:** All 200 simulated API requests completed successfully and monitoring metrics were verified.
+
+### Task 5: Data Drift Detection
+
+**Status: Completed, verified, committed and pushed.**
+
+Implemented `mlops/drift.py` to compare training reference data with incoming data.
+
+The monitoring implementation includes:
+
+- Kolmogorov-Smirnov two-sample tests for numeric features.
+- Population Stability Index (PSI) for numeric features.
+- Categorical PSI for weather.
+- Reference quantile bins and missing-value handling.
+- Drift severity classification.
+
+**Normal train-test comparison:**
+
+All monitored features were classified as Low drift.
+
+**Deliberately shifted test comparison:**
+
+- Distance increased by 4 km for non-missing records.
+- Heavy-rain share was increased to 25%.
+- Distance PSI increased to 4.903583 and was classified as Significant.
+- Weather PSI increased to 0.233019 and was classified as Significant.
+- The drift test correctly detected both deliberate shifts.
+
+The binary `promo_used` feature produced one effective quantile bin, so its PSI result has limited sensitivity to distribution changes. This limitation is documented.
+
+**Reproducibility command:**
+
+```powershell
+python -m tests.partE_task5_drift
+```
+
+**Result:** Normal data showed low drift, and the deliberately shifted distance and weather features were detected.
+
+### Task 6: Responsible AI, Fairness, Privacy and Human Oversight
+
+**Status: Completed, verified, committed and pushed.**
+
+#### 1. Fairness evaluation
+
+Evaluated cancellation-risk predictions across five cities using the selected threshold of 0.10.
+
+Metrics include selection rate, true-positive rate, false-positive rate and precision.
+
+| Fairness metric | Result |
+|---|---:|
+| Demographic parity difference | 0.0927 |
+| Equal-opportunity difference | 0.3605 |
+| Selection ratio | 0.6257 |
+
+The selection ratio is below the 0.80 monitoring reference. City-level positive counts are relatively small, so these results indicate a need for further investigation rather than proving discrimination or causation.
+
+Proposed mitigation includes reviewing city-level data quality, collecting representative labelled data, evaluating alternative models and maintaining human oversight.
+
+#### 2. Privacy and data classification
+
+Classified columns across the six generated CSV files and keys across the two generated JSON files as direct identifiers, quasi-identifiers or non-identifying fields.
+
+Prediction logs do not store customer or order identifiers. They avoid raw request bodies, names, contact information and addresses.
+
+Pseudonymization replaces direct identifiers with artificial identifiers while retaining a separately protected possibility of re-linking. Anonymization irreversibly removes or transforms identifiers so individuals cannot reasonably be reidentified.
+
+#### 3. Model cards
+
+Created:
+
+- `docs/model_card_eta.md`
+- `docs/model_card_cancel_risk.md`
+
+The model cards document intended use, training data, model methodology, performance metrics, segment-level results, limitations and ethical considerations.
+
+#### 4. Decision records and risk register
+
+Created `docs/decisions.md` containing five decision records and a risk register.
+
+The records document decisions concerning cost-sensitive cancellation thresholds, leakage-prone feature exclusion, privacy-safe logging, human oversight and fairness monitoring.
+
+Detailed city-level fairness metrics and the privacy classification of each generated data field are available in `reports/partE_task6_fairness.md`.
+
+#### 5. Human oversight
+
+Defined three operational cancellation-risk bands:
+
+| Risk band | Probability | Recommended action |
+|---|---|---|
+| Low | Below 0.10 | Routine monitoring |
+| Moderate | 0.10 to below 0.30 | Proactive confirmation |
+| High | 0.30 or above | Human support-agent review |
+
+The 0.30 high-risk escalation threshold is a proposed operational policy, not a second cost-optimized threshold.
+
+The test set contained 1,957 low-risk, 392 moderate-risk and 43 high-risk orders. Intervention costs were not available and have not been invented.
+
+**Reproducibility command:**
+
+```powershell
+python -m tests.partE_task6_fairness
+```
+
+**Result:** City-level fairness metrics, risk bands, privacy classifications and responsible-AI documentation were generated and verified.
+
+### Task 7: Git History, Documentation and Submission Readiness
+
+**Status: Completed and verified.**
+
+The repository history was audited on the `main` branch.
+
+| Requirement | Verified result |
+|---|---|
+| Minimum meaningful commits | 18 commits |
+| Required minimum | 12 commits |
+| Distinct calendar days | 14 days |
+| Required minimum | 8 days |
+| Commit date range | 4–18 December 2026 |
+| Commit message length | At least five words |
+| Main branch | Verified |
+
+The project is organized into modular source code, scripts, reports, experiments, models, application, guardrails, MLOps, tests and documentation directories.
+
+The README provides project methodology, repository structure, execution instructions, verification results and environment limitations.
 
 ### Part E Progress
 
 - Task 1: Completed, verified, committed and pushed.
-- Task 2: Packaging configuration implemented; dependency checks and API regression checks passed. Docker execution remains unverified because of a Docker Engine/containerd runtime failure.
-- Task 3: Completed and verified. All three release gates passed on the original datasets. A deliberately corrupted dataset correctly triggered a failed release verdict and exit code 1.
-- Task 4: Pending.
-- Task 5: Pending.
-- Task 6: Pending.
-- Task 7: Pending.
+- Task 2: Packaging configuration and dependency checks completed; Docker execution remains unverified due to Docker Engine/containerd failure and insufficient system-drive space.
+- Task 3: Completed; passing and deliberately failing release-gate scenarios verified.
+- Task 4: Completed; 200 API prediction requests and monitoring metrics verified.
+- Task 5: Completed; normal and deliberately shifted data drift scenarios verified.
+- Task 6: Completed; fairness, privacy, model cards, decision records and human oversight documented.
+- Task 7: Completed; Git history and repository documentation audited.
 
-**Current Progress:** Parts A, B (Stages 1-3), C and D (Tasks 1-6) are completed, committed and pushed. Part E Tasks 1-3 have been implemented and verified to the extent possible in the available environment. Part E Tasks 4-7 remain..
+**Current Progress:** Parts A, B (Stages 1–3), C, D (Tasks 1–6) and E (Tasks 1–7) have been implemented and committed to the `main` branch. Docker image build and container execution remain the documented environment limitation.
 
 
 
