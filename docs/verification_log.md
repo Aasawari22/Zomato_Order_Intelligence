@@ -332,3 +332,116 @@ ETA and cancellation offline/API prediction differences were both 0.0. Invalid r
 Note: The support retrieval relevance limitation observed during Task 1 remains documented separately; passing the response-structure check does not establish answer relevance.
 
 **Status: Part E Task 4 implementation and verification completed.**
+
+## Part E - Task 5: Data Drift Detection
+
+### Implementation
+
+Implemented drift detection in `mlops/drift.py`.
+
+The module compares reference training data against a comparison dataset using:
+
+- Two-sample Kolmogorov-Smirnov (KS) test for numeric features.
+- Population Stability Index (PSI) for six numeric features.
+- Categorical PSI for weather, with missing weather values treated as a separate category.
+- Reference quantile bins with duplicate boundaries removed.
+- Epsilon smoothing of 1e-4 to avoid zero-frequency logarithm problems.
+
+Six numeric features monitored:
+- items
+- order_value_inr
+- distance_km
+- prep_time_min
+- rider_load
+- promo_used
+
+`prep_time_min` and `rider_load` are monitored but are not model input features.
+
+### PSI interpretation thresholds
+
+| PSI | Drift interpretation |
+|---|---|
+| Below 0.10 | Low drift |
+| 0.10 to 0.20 | Monitor |
+| Above 0.20 | Significant drift |
+
+### Normal comparison: training versus test
+
+Command:
+
+    python -m tests.partE_task5_drift
+
+The normal comparison produced:
+
+| Feature | KS statistic | KS p-value | PSI | Bins | Status |
+|---|---:|---:|---:|---:|---|
+| items | 0.008048 | 0.999620 | 0.000893 | 6 | Low |
+| order_value_inr | 0.013273 | 0.886114 | 0.001771 | 10 | Low |
+| distance_km | 0.014177 | 0.847073 | 0.002543 | 10 | Low |
+| prep_time_min | 0.014361 | 0.832381 | 0.002466 | 10 | Low |
+| rider_load | 0.004769 | 1.000000 | 0.000664 | 5 | Low |
+| promo_used | 0.008048 | 0.999620 | 0.000000 | 1 | Low |
+| weather | N/A | N/A | 0.000682 | 4 categories | Low |
+
+Numeric missing values were excluded from the KS and numeric PSI calculations. Weather missing values were retained as a separate category.
+
+### Deliberately shifted comparison
+
+A separate in-memory copy of `data/test.csv` was created. The original test dataset was not modified.
+
+Two deliberate changes were applied:
+
+1. Added 4 km to every non-missing distance value.
+2. Changed weather categories until exactly 25% of the test rows were heavy_rain.
+
+Random seed: 42.
+
+Shifted weather verification:
+
+| Category | Shifted rows |
+|---|---:|
+| clear | 1,349 |
+| rain | 399 |
+| heavy_rain | 598 |
+| missing | 46 |
+| Total | 2,392 |
+
+Heavy-rain share: 598 / 2,392 = 25%.
+
+The shifted comparison produced:
+
+| Feature | KS statistic | KS p-value | PSI | Bins | Status |
+|---|---:|---:|---:|---:|---|
+| items | 0.008048 | 0.999620 | 0.000893 | 6 | Low |
+| order_value_inr | 0.013273 | 0.886114 | 0.001771 | 10 | Low |
+| distance_km | 0.617845 | 3.409053e-321 | 4.903583 | 10 | Significant |
+| prep_time_min | 0.014361 | 0.832381 | 0.002466 | 10 | Low |
+| rider_load | 0.004769 | 1.000000 | 0.000664 | 5 | Low |
+| promo_used | 0.008048 | 0.999620 | 0.000000 | 1 | Low |
+| weather | N/A | N/A | 0.233019 | 4 categories | Significant |
+
+### Low-distinct feature bin verification
+
+Training data distinct values:
+- `items`: 21 distinct values.
+- `rider_load`: 10 distinct values.
+- `promo_used`: 2 distinct values (0 and 1).
+
+Actual numeric PSI bin counts:
+- `items`: 6.
+- `rider_load`: 5.
+- `promo_used`: 1.
+
+For `promo_used`, duplicate quantile boundaries collapse to one bin, so PSI is zero by construction. This is a limitation of quantile PSI for this binary feature; the zero value must not be interpreted as proof that its class proportions are unchanged.
+
+### Drift detection conclusion
+
+The normal test dataset showed low PSI drift for every monitored feature. The deliberately shifted dataset triggered significant drift for distance and weather, confirming that the detector identifies the two injected changes.
+
+### Retraining and monitoring rule
+
+Retraining should be considered when a model input feature has PSI above 0.20 and the change is confirmed through data-quality checks and model-performance evaluation. Features with PSI between 0.10 and 0.20 should be monitored, while low-PSI features should continue under routine monitoring rather than triggering automatic retraining.
+
+### Task 5 status
+
+Normal and deliberately shifted comparisons completed successfully. Significant distance and weather drift were detected in the shifted experiment.
