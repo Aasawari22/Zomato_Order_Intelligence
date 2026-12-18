@@ -445,3 +445,64 @@ Retraining should be considered when a model input feature has PSI above 0.20 an
 ### Task 5 status
 
 Normal and deliberately shifted comparisons completed successfully. Significant distance and weather drift were detected in the shifted experiment.
+
+
+## Part E — Task 6: Responsible AI, Fairness, Privacy and Human Oversight
+
+### Fairness evaluation
+
+The saved Logistic Regression cancellation model was evaluated on the held-out test set using the selected threshold of 0.10.
+
+- Test orders: 2,392
+- Actual cancellations: 157
+- Predicted cancellations: 435
+- Demographic parity difference: 0.0927
+- Equal-opportunity difference: 0.3605
+- Selection ratio: 0.6257
+- Selection ratio below 0.80: Yes
+
+City-level selection rates, TPR, FPR and precision are recorded in `reports/partE_task6_fairness_by_city.csv`.
+
+The city-level positive-case counts are relatively small. The fairness metrics are screening indicators and should not be interpreted as proof of discrimination or causation. The report documents investigation and mitigation recommendations.
+
+### Human oversight
+
+Three proposed risk bands were evaluated on the test set:
+
+| Risk band | Orders | Orders per 1,000 | Actual cancellations | Proposed action |
+|---|---:|---:|---:|---|
+| Low (<0.10) | 1,957 | 818.14 | 75 | Routine monitoring |
+| Moderate (0.10–<0.30) | 392 | 163.88 | 62 | Proactive confirmation |
+| High (>=0.30) | 43 | 17.98 | 20 | Human support-agent review |
+
+The 0.10 threshold was selected using training-only out-of-fold probabilities and the specified false-negative and false-positive costs. The 0.30 escalation boundary is a proposed operational policy, not a cost-optimized threshold. Intervention costs were not measured and are not claimed.
+
+### Privacy audit
+
+All six generated CSV files and both generated JSON files were classified by column or key in `reports/partE_task6_fairness.md`.
+
+The prediction-log decision is to record no customer or order identifiers and no raw request bodies. The report defines pseudonymization and anonymization and documents the classification rationale.
+
+### Model cards
+
+Created:
+
+- `docs/model_card_eta.md`
+- `docs/model_card_cancel_risk.md`
+
+Both cards document intended use, training data, model performance, segment-level results, limitations and ethical considerations.
+
+### Decision records and risk register
+
+Created `docs/decisions.md` with five decision records and an eight-item risk register.
+
+### Task 6 verification status
+
+- Fairness evaluation script: `tests/partE_task6_fairness.py`
+- Fairness metrics CSV: `reports/partE_task6_fairness_by_city.csv`
+- Fairness, oversight and privacy report: `reports/partE_task6_fairness.md`
+- ETA model card: `docs/model_card_eta.md`
+- Cancellation-risk model card: `docs/model_card_cancel_risk.md`
+- Decision records and risk register: `docs/decisions.md`
+
+All seven required Task6 files were confirmed to exist. The report headings for fairness, human oversight and privacy were confirmed.
